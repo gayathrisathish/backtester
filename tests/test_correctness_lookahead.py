@@ -11,6 +11,9 @@ Two complementary checks:
    Orders are compared, not just fills, because an order decided on the cutoff day only
    fills after it, so a leak in order sizing would not show up in the fills.
 
+Phase 4: the perturbation test also runs with realism on (fees, slippage, whole shares), since
+sizing whole-share buys around fees is new code that could, in principle, peek ahead.
+
 A deliberately cheating strategy is run as a positive control, to prove the perturbation
 test actually catches look-ahead rather than passing trivially.
 """
@@ -27,6 +30,7 @@ from backtester.data import DataHandler
 from backtester.events import MarketEvent, SignalEvent
 from backtester.strategy import BuyAndHold, Strategy
 from tests.engine_testkit import (
+    SETTINGS,
     CyclingWeights,
     Dataset,
     PeekingStrategy,
@@ -87,11 +91,12 @@ def history(bt: Backtest, cutoff: date):
 
 
 def run_with_and_without_perturbation(
-    ds: Dataset, make: StrategyFactory, cutoff: date
+    ds: Dataset, make: StrategyFactory, cutoff: date, realism: str = "frictionless"
 ) -> tuple[Backtest, Backtest]:
     perturbed = perturb_after(ds.prices, ds.symbol, cutoff)
-    original_run = run_engine(ds, make(ds, ds.prices))
-    perturbed_run = run_engine(ds, make(ds, perturbed), prices=perturbed)
+    settings = SETTINGS[realism]
+    original_run = run_engine(ds, make(ds, ds.prices), settings=settings)
+    perturbed_run = run_engine(ds, make(ds, perturbed), prices=perturbed, settings=settings)
     return original_run, perturbed_run
 
 
@@ -100,10 +105,13 @@ def cutoffs(ds: Dataset) -> list[date]:
     return [cal[int(len(cal) * q)].date() for q in (0.25, 0.5, 0.75)]
 
 
+@pytest.mark.parametrize("realism", list(SETTINGS))
 @pytest.mark.parametrize("strategy_name", list(HONEST))
-def test_past_is_unchanged_when_the_future_changes(dataset: Dataset, strategy_name: str):
+def test_past_is_unchanged_when_the_future_changes(
+    dataset: Dataset, strategy_name: str, realism: str
+):
     for cutoff in cutoffs(dataset):
-        a, b = run_with_and_without_perturbation(dataset, HONEST[strategy_name], cutoff)
+        a, b = run_with_and_without_perturbation(dataset, HONEST[strategy_name], cutoff, realism)
         signals_a, orders_a, fills_a, equity_a = history(a, cutoff)
         signals_b, orders_b, fills_b, equity_b = history(b, cutoff)
         assert signals_a == signals_b

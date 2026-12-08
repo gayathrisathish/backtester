@@ -85,8 +85,10 @@ class OrderEvent:
 class FillEvent:
     """An executed order: what actually traded, at what price, and what it cost.
 
-    ``commission`` is always 0.0 in Phase 2; Phase 4's cost model fills it in without changing
-    this interface. ``quantity`` is always positive; ``side`` gives the direction.
+    ``fill_price`` already includes slippage. ``commission`` is every fee and tax charged on
+    top (costs.py). ``slippage`` is, for reporting only, how many rupees the slippage cost
+    compared with filling exactly at the open; it is already inside ``fill_price``, so it is
+    never charged a second time. ``quantity`` is always positive; ``side`` gives direction.
     """
 
     date: date
@@ -95,6 +97,7 @@ class FillEvent:
     quantity: float
     fill_price: float
     commission: float = 0.0
+    slippage: float = 0.0
 
     def __post_init__(self) -> None:
         if self.quantity <= 0:
@@ -103,6 +106,8 @@ class FillEvent:
             raise ValueError(f"fill price must be positive, got {self.fill_price}")
         if self.commission < 0:
             raise ValueError(f"commission cannot be negative, got {self.commission}")
+        if self.slippage < 0:
+            raise ValueError(f"slippage cannot be negative, got {self.slippage}")
 
     @property
     def gross_value(self) -> float:

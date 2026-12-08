@@ -4,6 +4,9 @@ The engine's books are rebuilt independently from its trade log with pandas, and
 day by day: cash = starting capital + every cash flow so far; shares = every share bought
 minus every share sold; holdings = shares x latest close. Strategies that trade often, in
 partial sizes, are used so that buys, partial sells and full exits are all exercised.
+
+Phase 4: every test runs both frictionless and with realism on (fees, slippage, whole shares
+from config/backtest.yaml), so the books must also account for every rupee of fees.
 """
 
 import pandas as pd
@@ -12,6 +15,7 @@ import pytest
 from backtester.events import Side
 from tests.engine_testkit import (
     CAPITAL,
+    SETTINGS,
     CyclingWeights,
     Dataset,
     RecordingStrategy,
@@ -34,10 +38,11 @@ def fills_frame(fills) -> pd.DataFrame:
     )
 
 
+@pytest.mark.parametrize("realism", list(SETTINGS))
 @pytest.mark.parametrize("strategy_name", list(STRATEGIES))
-def test_books_rebuild_from_the_trade_log(dataset: Dataset, strategy_name: str):
+def test_books_rebuild_from_the_trade_log(dataset: Dataset, strategy_name: str, realism: str):
     strategy: RecordingStrategy = STRATEGIES[strategy_name](dataset.symbol)
-    bt = run_engine(dataset, strategy)
+    bt = run_engine(dataset, strategy, settings=SETTINGS[realism])
     curve = bt.portfolio.equity_frame()
     fills = bt.portfolio.fills
     assert len(fills) > 10, "the strategy should trade enough to exercise the books"
@@ -67,11 +72,19 @@ def test_books_rebuild_from_the_trade_log(dataset: Dataset, strategy_name: str):
     final_shares = expected_shares.iloc[-1]
     assert bt.portfolio.positions.get(dataset.symbol, 0.0) == pytest.approx(final_shares, abs=1e-9)
 
+    # 4. With whole shares on, every holding is a whole number of shares.
+    if SETTINGS[realism].whole_shares:
+        assert all(float(f.quantity).is_integer() for f in fills)
 
+
+@pytest.mark.parametrize("realism", list(SETTINGS))
 @pytest.mark.parametrize("strategy_name", list(STRATEGIES))
-def test_every_fill_is_at_the_open_of_the_bar_after_a_signal(dataset: Dataset, strategy_name):
+def test_every_fill_is_at_the_open_of_the_bar_after_a_signal(
+    dataset: Dataset, strategy_name: str, realism: str
+):
     strategy: RecordingStrategy = STRATEGIES[strategy_name](dataset.symbol)
-    bt = run_engine(dataset, strategy)
+    settings = SETTINGS[realism]
+    bt = run_engine(dataset, strategy, settings=settings)
     px = dataset.stock_bars()
     stock_days = [d.date() for d in px.index]
     next_bar = dict(zip(stock_days, stock_days[1:], strict=False))
@@ -79,7 +92,9 @@ def test_every_fill_is_at_the_open_of_the_bar_after_a_signal(dataset: Dataset, s
 
     for fill in bt.portfolio.fills:
         assert fill.date in allowed_fill_days
-        assert fill.fill_price == px.loc[pd.Timestamp(fill.date), "open"]
+        open_price = px.loc[pd.Timestamp(fill.date), "open"]
+        assert fill.fill_price == settings.slipped_price(fill.side, open_price)
+        assert fill.commission == pytest.approx(settings.costs.cost(fill.side, fill.gross_value))
 
 
 def test_flat_prices_mean_flat_equity():
@@ -101,3 +116,26 @@ def test_flat_prices_mean_flat_equity():
     assert len(bt.portfolio.fills) > 100
     totals = bt.portfolio.equity_frame()["total"]
     assert totals.to_numpy() == pytest.approx(CAPITAL, rel=1e-12)
+
+
+def test_flat_prices_lose_exactly_the_costs():
+    """With costs on and prices that never move, every rupee lost is a fee or slippage."""
+    days = pd.bdate_range("2010-01-01", "2010-12-31", name="date")
+    flat = pd.DataFrame(
+        {
+            "date": days,
+            "symbol": "AAA",
+            "open": 100.0,
+            "high": 100.0,
+            "low": 100.0,
+            "close": 100.0,
+            "volume": 1.0,
+        }
+    )
+    ds = Dataset("flat", flat, days, "AAA", days[0].date(), days[-1].date())
+    bt = run_engine(ds, CyclingWeights("AAA"), settings=SETTINGS["realistic"])
+    p = bt.portfolio
+    assert len(p.fills) > 100
+    assert p.total_commission > 0 and p.total_slippage > 0
+    lost = CAPITAL - p.equity_frame()["total"].iloc[-1]
+    assert lost == pytest.approx(p.total_commission + p.total_slippage, rel=1e-9)

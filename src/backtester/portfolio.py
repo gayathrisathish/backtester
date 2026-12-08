@@ -77,6 +77,16 @@ class Portfolio:
         """Every fill booked so far, in order: the trade log."""
         return list(self._fills)
 
+    @property
+    def total_commission(self) -> float:
+        """Every fee and tax paid so far, in rupees."""
+        return sum(f.commission for f in self._fills)
+
+    @property
+    def total_slippage(self) -> float:
+        """Rupees lost to slippage so far (already inside fill prices; reporting only)."""
+        return sum(f.slippage for f in self._fills)
+
     def holdings_value(self) -> float:
         """Market value of all positions at the latest available closes."""
         total = 0.0

@@ -46,10 +46,10 @@
 - [x] Put all parameters in a config file (lookback, skip, top N, costs, dates)
 
 **Phase 7: Metrics and reporting**
-- [ ] Metrics: CAGR, volatility, Sharpe, max drawdown, turnover, total costs
-- [ ] Benchmarks: the Nifty 100 index and an equal-weight universe
-- [ ] Plots: equity curve vs benchmarks, drawdown chart, monthly returns heatmap
-- [ ] Save each run's config and results together so runs can be reproduced
+- [x] Metrics: CAGR, volatility, Sharpe, max drawdown, turnover, total costs
+- [x] Benchmarks: the Nifty 100 index and an equal-weight universe
+- [x] Plots: equity curve vs benchmarks, drawdown chart, monthly returns heatmap
+- [x] Save each run's config and results together so runs can be reproduced
 
 **Phase 8: Honest evaluation**
 - [ ] Develop and debug on 2010–2018 only

@@ -520,10 +520,13 @@ def write_script_configs(tmp_path, end: str):
     prices.to_parquet(tmp_path / "prices.parquet", index=False)
     cal = pd.DatetimeIndex(sorted(set(pd.to_datetime(u.calendar)) | set(future["date"])))
     pd.DataFrame({"date": cal}).to_parquet(tmp_path / "calendar.parquet", index=False)
+    index = random_walk_prices("^CNX100", pd.DatetimeIndex(sorted(set(u.prices["date"]))), seed=8)
+    index.to_parquet(tmp_path / "index.parquet", index=False)
 
     data_cfg = load_config("config/data.yaml")
     data_cfg["paths"]["clean_prices"] = str(tmp_path / "prices.parquet")
     data_cfg["paths"]["calendar"] = str(tmp_path / "calendar.parquet")
+    data_cfg["paths"]["clean_index"] = str(tmp_path / "index.parquet")
     (tmp_path / "data.yaml").write_text(yaml.safe_dump(data_cfg))
 
     bt_cfg = load_config("config/backtest.yaml")
@@ -533,7 +536,7 @@ def write_script_configs(tmp_path, end: str):
         start="2010-01-01",
         end=end,
         in_sample_end="2011-12-30",
-        momentum_output={"rebalances_csv": str(tmp_path / "rebalances.csv")},
+        reporting={**bt_cfg["reporting"], "runs_dir": str(tmp_path / "runs")},
     )
     path = tmp_path / "backtest.yaml"
     path.write_text(yaml.safe_dump(bt_cfg))
@@ -559,7 +562,8 @@ def test_run_script_end_to_end(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "Total return" in result.stdout
     assert "16 stocks" in result.stdout  # FUTURE (lists after the end) is left out
-    table = pd.read_csv(tmp_path / "rebalances.csv", index_col="date", parse_dates=True)
+    (run_dir,) = (tmp_path / "runs").iterdir()  # one complete run folder (Phase 7)
+    table = pd.read_csv(run_dir / "rebalances.csv", index_col="date", parse_dates=True)
     assert len(table) == 23  # Jan 2010 to Nov 2011; Dec 2011 is the calendar's last month
     assert table["picks"].str.split(", ").map(len).eq(10).all()
 
@@ -568,4 +572,4 @@ def test_run_script_refuses_out_of_sample_dates(tmp_path):
     result = run_momentum_script(write_script_configs(tmp_path, end="2012-03-30"))
     assert result.returncode == 1
     assert "Refusing" in result.stderr
-    assert not (tmp_path / "rebalances.csv").exists()
+    assert not (tmp_path / "runs").exists()

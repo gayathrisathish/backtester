@@ -1,4 +1,8 @@
-"""Shared pieces for the Phase 3 correctness tests: datasets, test-only strategies, a runner.
+"""Shared pieces for the correctness tests: datasets, test-only strategies, a runner.
+
+Phase 4: every correctness test runs twice, FRICTIONLESS (Phase 2 behaviour, so results can
+be checked against plain pandas arithmetic) and REALISTIC (the fees, slippage and whole
+shares from config/backtest.yaml).
 
 The strategies here exist only to exercise the engine (lots of buys, partial sells and full
 exits). They are not trading ideas and are never tuned.
@@ -17,11 +21,15 @@ from backtester.backtest import Backtest
 from backtester.config import load_config, repo_path
 from backtester.data import DataHandler, HistoricDataHandler
 from backtester.events import MarketEvent, OrderEvent, SignalEvent
-from backtester.execution import SimulatedExecutionHandler
+from backtester.execution import ExecutionSettings, SimulatedExecutionHandler
 from backtester.portfolio import Portfolio
 from backtester.strategy import Strategy
 
 CAPITAL = 1_000_000.0
+
+FRICTIONLESS = ExecutionSettings()
+REALISTIC = ExecutionSettings.from_config(load_config("config/backtest.yaml")["execution"])
+SETTINGS = {"frictionless": FRICTIONLESS, "realistic": REALISTIC}
 
 
 # ----- datasets -----------------------------------------------------------------------
@@ -213,8 +221,8 @@ class RecordingExecution(SimulatedExecutionHandler):
     fills after it, so a leak in order sizing would otherwise go unseen.
     """
 
-    def __init__(self, data: DataHandler) -> None:
-        super().__init__(data)
+    def __init__(self, data: DataHandler, settings: ExecutionSettings | None = None) -> None:
+        super().__init__(data, settings)
         self.orders: list[OrderEvent] = []
 
     def on_order(self, order: OrderEvent) -> None:
@@ -222,11 +230,18 @@ class RecordingExecution(SimulatedExecutionHandler):
         super().on_order(order)
 
 
-def run_engine(ds: Dataset, strategy: Strategy, prices: pd.DataFrame | None = None) -> Backtest:
+def run_engine(
+    ds: Dataset,
+    strategy: Strategy,
+    prices: pd.DataFrame | None = None,
+    settings: ExecutionSettings = FRICTIONLESS,
+) -> Backtest:
     """Run a full backtest on one dataset (optionally with replacement prices)."""
     data = HistoricDataHandler.from_frame(
         ds.prices if prices is None else prices, ds.calendar, [ds.symbol], ds.start, ds.end
     )
-    backtest = Backtest(data, strategy, Portfolio(data, CAPITAL), RecordingExecution(data))
+    backtest = Backtest(
+        data, strategy, Portfolio(data, CAPITAL), RecordingExecution(data, settings)
+    )
     backtest.run()
     return backtest

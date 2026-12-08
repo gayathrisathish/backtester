@@ -1,9 +1,12 @@
-"""Tests for SimulatedExecutionHandler: next-bar-open fills, no costs."""
+"""Tests for SimulatedExecutionHandler: next-bar-open fills, then Phase 4 slippage, fees and
+whole shares."""
 
 import pytest
 
-from backtester.events import OrderEvent, Side
-from backtester.execution import SimulatedExecutionHandler
+from backtester.config import load_config
+from backtester.costs import CostModel
+from backtester.events import FillEvent, OrderEvent, Side
+from backtester.execution import ExecutionSettings, SimulatedExecutionHandler
 from tests.conftest import TOY_DAYS, toy_bars, toy_handler
 
 # Toy prices: day i has open 100 + 10i and close 105 + 10i.
@@ -64,3 +67,71 @@ def test_order_after_last_bar_stays_unfilled():
     broker.on_order(OrderEvent(last.date, "AAA", Side.BUY, notional=100.0))
     assert broker.on_market(last) == []
     assert len(broker.pending_orders) == 1
+
+
+# ----- Phase 4: slippage, fees, whole shares ----------------------------------------------
+
+FEES = CostModel(stt_rate=0.001, stamp_duty_rate=0.00015, dp_charge_per_sell=15.0)
+
+
+def fill_one(order_side: Side, settings: ExecutionSettings, **size) -> FillEvent | None:
+    """Place one order on day 0 and return its fill on day 1 (open 110), if any."""
+    data = toy_handler()
+    broker = SimulatedExecutionHandler(data, settings)
+    day0 = data.update_bars()
+    broker.on_order(OrderEvent(day0.date, "AAA", order_side, **size))
+    fills = broker.on_market(data.update_bars())
+    return fills[0] if fills else None
+
+
+def test_slippage_makes_buys_dearer_and_sells_cheaper():
+    s = ExecutionSettings(slippage_bps=50)  # 0.5%
+    buy = fill_one(Side.BUY, s, notional=1100.0)
+    sell = fill_one(Side.SELL, s, quantity=2.0)
+    assert buy.fill_price == pytest.approx(110.0 * 1.005)
+    assert sell.fill_price == pytest.approx(110.0 * 0.995)
+    assert buy.quantity == pytest.approx(1100.0 / (110.0 * 1.005))
+    assert buy.slippage == pytest.approx(buy.quantity * 0.55)
+    assert sell.slippage == pytest.approx(2.0 * 0.55)
+
+
+def test_fees_come_out_of_a_rupee_buy():
+    fill = fill_one(Side.BUY, ExecutionSettings(costs=FEES), notional=11_000.0)
+    # Fractional shares: the whole ₹11,000 is used, split between shares and fees.
+    assert fill.gross_value + fill.commission == pytest.approx(11_000.0)
+    assert fill.commission == pytest.approx(fill.gross_value * 0.00115)
+
+
+def test_whole_share_buy_fits_shares_and_fees_in_the_budget():
+    s = ExecutionSettings(costs=FEES, slippage_bps=10, whole_shares=True)
+    fill = fill_one(Side.BUY, s, notional=11_000.0)
+    price = 110.0 * 1.001
+    # 99 shares cost 99 x 110.11 = 10,900.89 + fees 12.54 = 10,913.43; 100 would be 11,023.68.
+    assert fill.quantity == 99
+    assert fill.fill_price == pytest.approx(price)
+    assert fill.commission == pytest.approx(99 * price * 0.00115)
+    assert fill.gross_value + fill.commission <= 11_000.0
+
+
+def test_whole_share_sell_rounds_down_and_pays_dp_charge():
+    s = ExecutionSettings(costs=FEES, whole_shares=True)
+    fill = fill_one(Side.SELL, s, quantity=7.9)
+    assert fill.quantity == 7  # never sell a share we do not hold
+    assert fill.commission == pytest.approx(7 * 110.0 * 0.001 + 15.0)  # STT + DP, no stamp
+
+
+def test_order_too_small_for_one_share_does_not_trade():
+    data = toy_handler()
+    broker = SimulatedExecutionHandler(data, ExecutionSettings(whole_shares=True))
+    day0 = data.update_bars()
+    broker.on_order(OrderEvent(day0.date, "AAA", Side.BUY, notional=100.0))  # price 110
+    assert broker.on_market(data.update_bars()) == []
+    assert broker.pending_orders == []
+    assert len(broker.unfilled_orders) == 1
+
+
+def test_execution_settings_from_config():
+    cfg = load_config("config/backtest.yaml")["execution"]
+    s = ExecutionSettings.from_config(cfg)
+    assert s.whole_shares is True
+    assert s.slippage_bps >= 0

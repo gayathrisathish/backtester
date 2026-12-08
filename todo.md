@@ -27,10 +27,10 @@
 - [x] Test: cash and positions always reconcile (no money appearing from nowhere)
 
 **Phase 4: Realism**
-- [ ] Transaction cost model (brokerage, STT, exchange fees, stamp duty, GST), configurable
-- [ ] Slippage in basis points, configurable
-- [ ] Whole-share rounding, so you can't buy 3.7 shares
-- [ ] Rerun the Phase 3 tests
+- [x] Transaction cost model (brokerage, STT, exchange fees, stamp duty, GST), configurable
+- [x] Slippage in basis points, configurable
+- [x] Whole-share rounding, so you can't buy 3.7 shares
+- [x] Rerun the Phase 3 tests
 
 **Phase 5: Multi-asset and target weights**
 - [ ] DataHandler streams all stocks in sync, by date

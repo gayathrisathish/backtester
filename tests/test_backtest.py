@@ -98,6 +98,7 @@ def test_demo_script_runs_and_plots(tmp_path: Path):
     result = run_script(write_configs(tmp_path, end="2010-06-30"))
     assert result.returncode == 0, result.stderr
     assert "Total return" in result.stdout
+    assert "Fees paid" in result.stdout
     assert (tmp_path / "bh_AAA.png").stat().st_size > 0
 
 

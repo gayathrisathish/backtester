@@ -1,4 +1,4 @@
-# Phase 2 backtest settings: buy-and-hold on one stock, no costs.
+# Backtest settings. Phase 2: buy-and-hold on one stock. Phase 4: costs, slippage, whole shares.
 # Paths are relative to the repository root.
 
 data_config: config/data.yaml   # where the cleaned prices and trading calendar live
@@ -18,3 +18,20 @@ buy_and_hold:
 
 output:
   plot: reports/buy_and_hold_{symbol}.png
+
+# Phase 4 realism: how the simulated broker fills orders.
+# ALL RATES BELOW ARE PLACEHOLDERS until verified (CLAUDE.md). They approximate one discount
+# broker's published delivery schedule on 2026-12-08; see docs/COSTS.md for sources and caveats.
+# Rates are fractions: 0.001 = 0.1%.
+execution:
+  slippage_bps: 10        # 0.10% worse than the open on every fill (buys higher, sells lower)
+  whole_shares: true      # NSE trades whole shares only
+  costs:
+    brokerage_rate: 0.001       # 0.1% of trade value ...
+    brokerage_max: 20.0         # ... capped at ₹20 per order (typical discount-broker delivery)
+    stt_rate: 0.001             # STT 0.1%, on buys and sells (delivery)
+    exchange_rate: 0.0000307    # NSE transaction charge 0.00307%
+    sebi_rate: 0.000001         # SEBI turnover fee ₹10 per crore
+    stamp_duty_rate: 0.00015    # stamp duty 0.015%, buys only
+    gst_rate: 0.18              # GST 18% on brokerage + exchange + SEBI fees
+    dp_charge_per_sell: 15.34   # depository charge per stock sold, incl. GST (Zerodha: ₹15.34)

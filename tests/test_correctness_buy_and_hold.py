@@ -3,13 +3,21 @@
 The engine path (events, queue, DataHandler, Portfolio, ExecutionHandler) and the pandas
 path share no code, so agreement to ~1e-10 means the engine's timing and bookkeeping are
 right: signal on the first close, fill at the next open, mark every day at the close.
+
+Phase 4 adds the same check with realism switched on (fees, slippage, whole shares). The
+reference then buys the most whole shares that fit in the capital at the slipped open, pays
+the fees, and keeps the leftover rupees as cash. The fee formula is written out again here
+rather than imported, so the check does not just repeat the engine's own code.
 """
+
+import math
 
 import pandas as pd
 import pytest
 
+from backtester.costs import CostModel
 from backtester.strategy import BuyAndHold
-from tests.engine_testkit import CAPITAL, Dataset, real_dataset, run_engine
+from tests.engine_testkit import CAPITAL, REALISTIC, Dataset, real_dataset, run_engine
 
 
 def pandas_buy_and_hold(ds: Dataset) -> pd.Series:
@@ -67,3 +75,38 @@ def test_buy_and_hold_matches_pandas_for_every_real_stock():
             failures.append(f"{symbol}: {err}")
     if failures:
         pytest.fail("\n".join(failures))
+
+
+# ----- Phase 4: with fees, slippage and whole shares ----------------------------------
+
+
+def buy_fee(value: float, c: CostModel) -> float:
+    """Delivery buy fees, written out independently of CostModel.breakdown."""
+    brokerage = min(value * c.brokerage_rate, c.brokerage_max)
+    fees_with_gst = (brokerage + value * (c.exchange_rate + c.sebi_rate)) * (1 + c.gst_rate)
+    return fees_with_gst + value * (c.stt_rate + c.stamp_duty_rate)
+
+
+def pandas_buy_and_hold_with_costs(ds: Dataset) -> tuple[pd.Series, int, float]:
+    """Reference equity curve, share count and fill price with realism switched on."""
+    px, cal = ds.stock_bars(), ds.window_calendar()
+    price = px["open"].iloc[1] * (1 + REALISTIC.slippage_bps / 10_000)
+    shares = math.floor(CAPITAL / price)
+    while shares > 0 and shares * price + buy_fee(shares * price, REALISTIC.costs) > CAPITAL:
+        shares -= 1
+    cash = CAPITAL - shares * price - buy_fee(shares * price, REALISTIC.costs)
+    equity = (cash + shares * px["close"]).reindex(cal).ffill().where(cal >= px.index[1], CAPITAL)
+    return equity, shares, price
+
+
+def test_buy_and_hold_with_costs_matches_pandas(dataset: Dataset):
+    bt = run_engine(dataset, BuyAndHold(dataset.symbol), settings=REALISTIC)
+    actual = bt.portfolio.equity_frame()["total"]
+    expected, shares, price = pandas_buy_and_hold_with_costs(dataset)
+    pd.testing.assert_series_equal(
+        actual, expected, check_names=False, check_index=False, check_freq=False, rtol=1e-10
+    )
+    (fill,) = bt.portfolio.fills
+    assert fill.quantity == shares
+    assert fill.fill_price == pytest.approx(price, rel=1e-15)
+    assert 0 <= bt.portfolio.cash < price + buy_fee(price, REALISTIC.costs)  # under one share

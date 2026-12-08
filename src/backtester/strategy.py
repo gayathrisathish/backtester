@@ -9,7 +9,10 @@ own and swappable without changing any other component.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from bisect import bisect_left, bisect_right
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import date
+from typing import Any
 
 from backtester.data import DataHandler
 from backtester.events import MarketEvent, SignalEvent
@@ -53,7 +56,7 @@ class EqualWeight(Strategy):
 
     It rebalances on the first trading day and then every ``rebalance_every`` trading days.
     With ``rebalance_every=None`` it buys once and holds (an equal-weight buy-and-hold).
-    Month-end rebalancing from the trading calendar comes in Phase 6.
+    (The momentum strategy below rebalances on month-ends from the trading calendar instead.)
     """
 
     def __init__(self, symbols: Sequence[str], rebalance_every: int | None = None) -> None:
@@ -75,3 +78,143 @@ class EqualWeight(Strategy):
             return []  # nothing has listed yet: try again tomorrow
         self._days_since = 0
         return [SignalEvent(event.date, {s: 1.0 / len(active) for s in active})]
+
+
+# ----- Phase 6: cross-sectional momentum ----------------------------------------------------
+
+
+def month_end_dates(calendar: Iterable[date]) -> list[date]:
+    """Last trading day of each month: a day whose next trading day is in another month.
+
+    The calendar's final day is never included, because without a next trading day we cannot
+    tell whether its month is over (and a signal there could not be filled anyway).
+
+    Plain Python on purpose: the strategy calls this once at set-up, and keeping pandas out
+    of strategy code keeps the event loop free of it (CLAUDE.md).
+    """
+    days = sorted(set(calendar))
+    return [
+        d
+        for d, nxt in zip(days, days[1:], strict=False)
+        if (d.year, d.month) != (nxt.year, nxt.month)
+    ]
+
+
+class CrossSectionalMomentum(Strategy):
+    """Long-only 12-1 momentum: each month-end, hold the top ``top_n`` stocks at equal weight.
+
+    On the last trading day of month t (signal at that day's close, trades at the next open):
+
+    1. Momentum = close at month-end t-``skip_months`` / close at month-end
+       t-``lookback_months`` - 1. With the defaults (12, 1) that is the return from 12 months
+       ago to 1 month ago. The most recent month is skipped because one-month returns tend to
+       reverse (short-term reversal), which would work against the signal.
+    2. Eligible stocks only: a bar today (it is trading now), a price on or before month-end
+       t-``lookback_months`` (full history), and at most ``max_missing_days`` trading days
+       without a bar from that month-end through today (no gappy recent data).
+    3. Rank by momentum, highest first; ties go to the alphabetically first symbol so runs are
+       reproducible. Hold the top ``top_n`` at 1/k each, where k = number picked (k < top_n
+       only if fewer stocks are eligible). Everything else goes to zero. If none is eligible,
+       the target is all cash.
+
+    Prices come only from the DataHandler, so only bars up to today are used. "Close at
+    month-end" means the stock's last close on or before that day, which matters only for
+    the rare stock with no bar exactly on it (bounded by ``max_missing_days``).
+
+    The strategy is given the trading CALENDAR (dates only, no prices) up front. It uses it to
+    know today is the month's last trading day (which needs tomorrow's date) and to count
+    missing days. That is fair: NSE publishes its holiday list in advance. The one small
+    stretch is an unscheduled closure, which the calendar built from data would "know" about.
+
+    Rankings are kept in ``scores`` ({signal date: {symbol: momentum}}, eligible stocks only)
+    so every pick can be inspected and checked against pandas in the tests.
+    """
+
+    def __init__(
+        self,
+        symbols: Sequence[str],
+        calendar: Iterable[date],
+        lookback_months: int = 12,
+        skip_months: int = 1,
+        top_n: int = 10,
+        max_missing_days: int = 0,
+    ) -> None:
+        if not symbols:
+            raise ValueError("at least one symbol is required")
+        if skip_months < 0:
+            raise ValueError(f"skip_months cannot be negative, got {skip_months}")
+        if lookback_months <= skip_months:
+            raise ValueError(
+                f"lookback_months ({lookback_months}) must be more than skip_months ({skip_months})"
+            )
+        if top_n < 1:
+            raise ValueError(f"top_n must be at least 1, got {top_n}")
+        if max_missing_days < 0:
+            raise ValueError(f"max_missing_days cannot be negative, got {max_missing_days}")
+        self.symbols = tuple(symbols)
+        self.lookback_months = lookback_months
+        self.skip_months = skip_months
+        self.top_n = top_n
+        self.max_missing_days = max_missing_days
+
+        days = sorted(set(calendar))
+        self._day_pos = {d: i for i, d in enumerate(days)}  # trading-day number, for counting
+        self._month_ends = month_end_dates(days)
+        self._month_end_pos = {d: i for i, d in enumerate(self._month_ends)}
+        self.scores: dict[date, dict[str, float]] = {}
+
+    @classmethod
+    def from_config(
+        cls, settings: Mapping[str, Any], symbols: Sequence[str], calendar: Iterable[date]
+    ) -> CrossSectionalMomentum:
+        """Build from the ``momentum`` section of config/backtest.yaml."""
+        return cls(
+            symbols,
+            calendar,
+            lookback_months=int(settings["lookback_months"]),
+            skip_months=int(settings["skip_months"]),
+            top_n=int(settings["top_n"]),
+            max_missing_days=int(settings["max_missing_days"]),
+        )
+
+    @property
+    def rebalance_dates(self) -> list[date]:
+        """Every month-end in the calendar (signals start once the lookback is covered)."""
+        return list(self._month_ends)
+
+    def on_market(self, event: MarketEvent, data: DataHandler) -> list[SignalEvent]:
+        i = self._month_end_pos.get(event.date)
+        if i is None or i < self.lookback_months:
+            return []  # not a month-end, or the calendar does not reach back a full lookback
+        scores = self.momentum_scores(event.date, data)
+        self.scores[event.date] = scores
+        ranked = sorted(scores, key=lambda s: (-scores[s], s))
+        picks = ranked[: self.top_n]
+        weights = {s: 1.0 / len(picks) for s in picks}
+        return [SignalEvent(event.date, weights)]
+
+    def momentum_scores(self, today: date, data: DataHandler) -> dict[str, float]:
+        """Momentum of every eligible stock on month-end ``today`` (ineligible ones left out)."""
+        i = self._month_end_pos[today]
+        start = self._month_ends[i - self.lookback_months]
+        end = self._month_ends[i - self.skip_months]
+        # Trading days from the lookback month-end through today, both included.
+        window_days = self._day_pos[today] - self._day_pos[start] + 1
+
+        scores: dict[str, float] = {}
+        for symbol in self.symbols:
+            if not data.has_bar_today(symbol):
+                continue  # not trading now (gap, not listed yet, or data has ended)
+            # A stock with every bar returns exactly the window; one with k missing days
+            # returns k older bars too, which is what finds its last close before ``start``.
+            bars = data.get_latest_bars(symbol, window_days)
+            dates = [b.date for b in bars]
+            in_window = len(bars) - bisect_left(dates, start)  # bars dated start..today
+            if window_days - in_window > self.max_missing_days:
+                continue
+            k0 = bisect_right(dates, start)  # bars[:k0] are on or before the lookback start
+            if k0 == 0:
+                continue  # no price 12 months ago: not enough history
+            k1 = bisect_right(dates, end)
+            scores[symbol] = bars[k1 - 1].close / bars[k0 - 1].close - 1.0
+        return scores

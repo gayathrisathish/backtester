@@ -16,6 +16,7 @@ import pandas as pd
 import pytest
 
 from backtester.costs import CostModel
+from backtester.events import Side
 from backtester.strategy import BuyAndHold
 from tests.engine_testkit import CAPITAL, REALISTIC, Dataset, real_dataset, run_engine
 
@@ -44,12 +45,22 @@ def assert_engine_matches_pandas(ds: Dataset) -> None:
         actual, expected, check_names=False, check_index=False, check_freq=False, rtol=1e-10
     )
 
-    # And the single trade happened where and at the price the formula assumes.
+    # And the buy happened where and at the price the formula assumes.
     px = ds.stock_bars()
-    (fill,) = bt.portfolio.fills
+    fill, *exit_fill = bt.portfolio.fills
     assert pd.Timestamp(fill.date) == px.index[1]
     assert fill.fill_price == px["open"].iloc[1]
     assert bt.execution.pending_orders == []
+
+    # Phase 5: if the stock's data stops before the window ends, the whole holding is sold
+    # at its last close (CLAUDE.md rule). Frictionless, that is exactly the value the
+    # formula carries forward, so the equity check above covers it.
+    if px.index[-1] < ds.window_calendar()[-2]:  # ended with at least one day to exit in
+        (sale,) = exit_fill
+        assert (sale.side, sale.quantity) == (Side.SELL, fill.quantity)
+        assert sale.fill_price == px["close"].iloc[-1]
+    else:
+        assert exit_fill == []
 
 
 def test_buy_and_hold_matches_one_line_pandas(dataset: Dataset):

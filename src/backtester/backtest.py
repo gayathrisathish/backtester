@@ -2,13 +2,17 @@
 
 Each trading day:
 
-1. The DataHandler releases the day's bars and emits a MarketEvent.
-2. The ExecutionHandler fills orders from earlier days at today's OPEN (FillEvents).
-3. The Strategy looks at bars up to today's CLOSE and may emit SignalEvents.
+1. The DataHandler releases the day's bars for every stock and emits a MarketEvent.
+2. The ExecutionHandler fills orders from earlier days at today's OPEN (FillEvents), sells
+   first, then buys limited to the cash the portfolio has plus those sell proceeds.
+3. The Strategy looks at bars up to today's CLOSE and may emit a SignalEvent (a target
+   portfolio).
 4. Events are processed first-in, first-out: fills are booked before signals are sized, so
    the Portfolio sizes new orders from up-to-date positions. Orders wait in the
    ExecutionHandler until a later bar.
-5. Once the queue is empty, the Portfolio records end-of-day equity at today's close.
+5. The Portfolio orders out any holding whose data has stopped (filled next day at that
+   stock's last close).
+6. Once the queue is empty, the Portfolio records end-of-day equity at today's close.
 
 Components never touch the queue themselves; they return events and the loop queues them.
 That keeps each one testable on its own and makes the order of operations visible in one
@@ -48,16 +52,24 @@ class Backtest:
         """Replay every trading day and return the portfolio with its equity curve."""
         while (market := self.data.update_bars()) is not None:
             self._queue.append(market)
-            while self._queue:
-                self._dispatch(self._queue.popleft())
+            self._drain()
+            # After the day's own events, so these exits never race a sell that was already
+            # waiting for the same stock (that one filled earlier today, at the same price).
+            self._queue.extend(self.portfolio.exit_ended_positions(market.date))
+            self._drain()
             self.portfolio.mark_to_market(market.date)
         return self.portfolio
+
+    def _drain(self) -> None:
+        while self._queue:
+            self._dispatch(self._queue.popleft())
 
     def _dispatch(self, event: Event) -> None:
         match event:
             case MarketEvent():
                 # Fills first (today's open happens before today's close), then signals.
-                self._queue.extend(self.execution.on_market(event))
+                # The broker gets the cash balance as buying power, as a real broker would.
+                self._queue.extend(self.execution.on_market(event, self.portfolio.cash))
                 self._queue.extend(self.strategy.on_market(event, self.data))
             case FillEvent():
                 self.portfolio.on_fill(event)

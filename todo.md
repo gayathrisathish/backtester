@@ -33,11 +33,11 @@
 - [x] Rerun the Phase 3 tests
 
 **Phase 5: Multi-asset and target weights**
-- [ ] DataHandler streams all stocks in sync, by date
-- [ ] Strategy emits target weights (`{symbol: weight}`) instead of buy/sell signals
-- [ ] Portfolio turns target weights into rebalancing orders (sells first, then buys)
-- [ ] Track turnover and costs per rebalance
-- [ ] Test: an equal-weight portfolio of all stocks behaves sensibly
+- [x] DataHandler streams all stocks in sync, by date
+- [x] Strategy emits target weights (`{symbol: weight}`) instead of buy/sell signals
+- [x] Portfolio turns target weights into rebalancing orders (sells first, then buys)
+- [x] Track turnover and costs per rebalance
+- [x] Test: an equal-weight portfolio of all stocks behaves sensibly
 
 **Phase 6: The momentum strategy**
 - [ ] Detect month-end rebalance dates from the trading calendar

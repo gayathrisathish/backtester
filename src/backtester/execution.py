@@ -13,13 +13,26 @@ Phase 4 realism, all set in config/backtest.yaml (``execution`` section):
 * Whole shares: NSE trades whole shares only. A rupee-sized buy becomes the largest whole
   number of shares whose price plus fees fits in the rupee amount, so cash cannot go
   negative. Sells are rounded DOWN, so we never sell shares we do not have.
+
+Phase 5, many stocks at once:
+
+* Sells before buys. On every bar the waiting sells are filled first and their proceeds
+  are counted before any buy is filled, so a rebalance can pay for its buys with its sells.
+* Buying power. A real broker will not let you spend money you do not have. Buys were
+  sized from yesterday's close, but the sells fill at today's open, so the proceeds can
+  come in lower than the Portfolio expected. If today's buys add up to more than the cash
+  available (``buying_power`` plus today's sell proceeds after fees), every buy is scaled
+  down by the same factor. Relative weights stay as intended and cash never goes negative.
+* A stock whose data has ended (``DataHandler.has_ended``): a sell fills at its last
+  available close (with the usual slippage and fees), because that is the last price it
+  ever had (CLAUDE.md rule). A buy can never fill, so it is cancelled.
 """
 
 from __future__ import annotations
 
 import math
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from backtester.costs import CostModel
@@ -63,8 +76,12 @@ class ExecutionHandler(ABC):
         """Accept an order. It must not fill on the bar it was decided on."""
 
     @abstractmethod
-    def on_market(self, event: MarketEvent) -> list[FillEvent]:
-        """Fill whatever can be filled on this new bar; return the fills."""
+    def on_market(self, event: MarketEvent, buying_power: float | None = None) -> list[FillEvent]:
+        """Fill whatever can be filled on this new bar; return the fills, sells first.
+
+        ``buying_power`` is the cash in the account before today's fills. Buys may spend at
+        most that plus today's sell proceeds. None means no limit (used in unit tests).
+        """
 
 
 class SimulatedExecutionHandler(ExecutionHandler):
@@ -75,7 +92,8 @@ class SimulatedExecutionHandler(ExecutionHandler):
     unfilled and can be inspected through ``pending_orders``.
 
     An order that rounds down to zero whole shares (say, ₹500 for a ₹2,000 stock) does not
-    trade; it is kept in ``unfilled_orders`` so it can be inspected.
+    trade; it is kept in ``unfilled_orders`` so it can be inspected. A buy for a stock whose
+    data has ended is kept in ``cancelled_orders``.
     """
 
     def __init__(self, data: DataHandler, settings: ExecutionSettings | None = None) -> None:
@@ -83,11 +101,17 @@ class SimulatedExecutionHandler(ExecutionHandler):
         self.settings = settings if settings is not None else ExecutionSettings()
         self._pending: list[OrderEvent] = []
         self._too_small: list[OrderEvent] = []
+        self._cancelled: list[OrderEvent] = []
 
     @property
     def unfilled_orders(self) -> list[OrderEvent]:
         """Orders that reached their fill bar but were too small for one whole share."""
         return list(self._too_small)
+
+    @property
+    def cancelled_orders(self) -> list[OrderEvent]:
+        """Buys that could never fill because the stock's data ended first."""
+        return list(self._cancelled)
 
     @property
     def pending_orders(self) -> list[OrderEvent]:
@@ -96,22 +120,66 @@ class SimulatedExecutionHandler(ExecutionHandler):
     def on_order(self, order: OrderEvent) -> None:
         self._pending.append(order)
 
-    def on_market(self, event: MarketEvent) -> list[FillEvent]:
-        fills: list[FillEvent] = []
+    def on_market(self, event: MarketEvent, buying_power: float | None = None) -> list[FillEvent]:
         still_waiting: list[OrderEvent] = []
+        sells: list[tuple[OrderEvent, float]] = []  # (order, price before slippage)
+        buys: list[tuple[OrderEvent, float]] = []
         for order in self._pending:
-            bar = self._data.get_latest_bar(order.symbol)
-            # Fill only on a bar dated strictly after the order: never on the decision bar.
-            if bar is None or bar.date != event.date or bar.date <= order.date:
+            if order.date >= event.date:  # never fill on the bar the order was decided on
                 still_waiting.append(order)
                 continue
-            fill = self._fill(order, bar.open, event)
+            if self._data.has_ended(order.symbol):
+                last = self._data.get_latest_bar(order.symbol)
+                if order.side is Side.SELL and last is not None:
+                    sells.append((order, last.close))  # exit at the last price it ever had
+                else:
+                    self._cancelled.append(order)
+                continue
+            bar = self._data.get_latest_bar(order.symbol)
+            if bar is None or bar.date != event.date:  # no bar today: wait for the next one
+                still_waiting.append(order)
+                continue
+            (sells if order.side is Side.SELL else buys).append((order, bar.open))
+        self._pending = still_waiting
+
+        fills: list[FillEvent] = []
+        proceeds = 0.0
+        for order, price in sells:
+            fill = self._fill(order, price, event)
             if fill is None:
                 self._too_small.append(order)
-            else:
-                fills.append(fill)
-        self._pending = still_waiting
+                continue
+            fills.append(fill)
+            proceeds += fill.gross_value - fill.commission
+
+        scale = 1.0
+        if buying_power is not None and buys:
+            available = max(buying_power + proceeds, 0.0)
+            wanted = sum(self._spend(order, price) for order, price in buys)
+            if wanted > available:
+                # The tiny haircut keeps float rounding in the sum from overshooting the cash.
+                scale = available / wanted * (1 - 1e-12)
+        for order, price in buys:
+            if scale < 1.0:
+                notional = self._spend(order, price) * scale
+                if notional <= 0.0:  # no cash at all for this buy
+                    self._too_small.append(order)
+                    continue
+                order = replace(order, notional=notional, quantity=None)
+            fill = self._fill(order, price, event)
+            if fill is None:
+                self._too_small.append(order)
+                continue
+            fills.append(fill)
         return fills
+
+    def _spend(self, order: OrderEvent, open_price: float) -> float:
+        """Rupees a buy will use, fees included. Rupee-sized buys use exactly their notional."""
+        if order.notional is not None:
+            return order.notional
+        assert order.quantity is not None
+        value = order.quantity * self.settings.slipped_price(Side.BUY, open_price)
+        return value + self.settings.costs.cost(Side.BUY, value)
 
     def _fill(self, order: OrderEvent, open_price: float, event: MarketEvent) -> FillEvent | None:
         """Price and size one order at this bar's open, or None if it is under one share."""

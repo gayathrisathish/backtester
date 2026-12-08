@@ -19,12 +19,29 @@ def test_events_are_frozen():
 @pytest.mark.parametrize("weight", [-0.1, 1.5])
 def test_signal_rejects_shorts_and_leverage(weight):
     with pytest.raises(ValueError):
-        SignalEvent(D, "AAA", weight)
+        SignalEvent(D, {"AAA": weight})
 
 
 def test_signal_accepts_bounds():
-    assert SignalEvent(D, "AAA", 0.0).target_weight == 0.0
-    assert SignalEvent(D, "AAA", 1.0).target_weight == 1.0
+    assert SignalEvent(D, {"AAA": 0.0}).weight("AAA") == 0.0
+    assert SignalEvent(D, {"AAA": 1.0}).weight("AAA") == 1.0
+
+
+def test_signal_weights_must_not_add_up_to_leverage():
+    with pytest.raises(ValueError, match="sum"):
+        SignalEvent(D, {"AAA": 0.6, "BBB": 0.6})
+    # Float rounding just above 1 is fine: 10 x 0.1 = 1.0000000000000002.
+    SignalEvent(D, {f"S{i}": 0.1 for i in range(10)})
+
+
+def test_signal_is_a_whole_portfolio_and_cannot_be_changed():
+    weights = {"AAA": 0.5}
+    signal = SignalEvent(D, weights)
+    assert signal.weight("BBB") == 0.0  # not listed means target 0
+    weights["AAA"] = 1.0  # changing the strategy's dict afterwards...
+    assert signal.weight("AAA") == 0.5  # ...does not change the signal
+    with pytest.raises(TypeError):
+        signal.weights["AAA"] = 1.0  # type: ignore[index]
 
 
 def test_order_needs_exactly_one_size():

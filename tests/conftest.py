@@ -83,3 +83,13 @@ def dataset(request):
     if request.param == "real_in_sample":
         return real_dataset()  # skips when data/clean/ is missing
     return synthetic_datasets()[request.param]
+
+
+@pytest.fixture(params=["clean_universe", "messy_universe", "real_universe"])
+def universe(request):
+    """Phase 5 multi-stock tests run on a tidy and a messy synthetic universe, and real data."""
+    from tests.engine_testkit import real_universe, synthetic_universes
+
+    if request.param == "real_universe":
+        return real_universe()  # skips when data/clean/ is missing
+    return synthetic_universes()[request.param]

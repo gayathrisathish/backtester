@@ -6,12 +6,12 @@
 - [x] Add the basics: pandas, numpy, pyarrow, yfinance, matplotlib, pytest
 
 **Phase 1: Data**
-- [ ] Get the current Nifty 100 constituent list (CSV from NSE / niftyindices)
-- [ ] Write a download script: daily OHLCV for all 100 tickers plus the Nifty 100 index, from 2008 to Nov 2026
-- [ ] Save everything to Parquet, and never re-download inside the backtest
-- [ ] Clean the data: check for missing days, zero or negative prices, and suspicious jumps; decide on adjusted vs raw prices
-- [ ] Build an NSE trading calendar from the data
-- [ ] Plot eligible stocks over time to confirm the 2010 start makes sense
+- [ ] Get the current Nifty 100 constituent list (CSV from NSE / niftyindices) — script ready, run `scripts/download_data.py`
+- [x] Write a download script: daily OHLCV for all 100 tickers plus the Nifty 100 index, from 2008 to Nov 2026
+- [x] Save everything to Parquet, and never re-download inside the backtest
+- [x] Clean the data: check for missing days, zero or negative prices, and suspicious jumps; decide on adjusted vs raw prices
+- [x] Build an NSE trading calendar from the data
+- [ ] Plot eligible stocks over time to confirm the 2010 start makes sense — script ready, run `scripts/plot_eligibility.py`
 
 **Phase 2: Engine core (single stock, no costs)**
 - [ ] Event dataclasses: `MarketEvent`, `SignalEvent`, `OrderEvent`, `FillEvent`

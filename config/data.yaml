@@ -1,0 +1,49 @@
+# Phase 1 data settings. Every path and parameter used by the data scripts lives here.
+# Paths are relative to the repository root.
+
+universe:
+  # Current Nifty 100 list (v1 universe, survivorship bias acknowledged in the README).
+  constituents_url: https://niftyindices.com/IndexConstituent/ind_nifty100list.csv
+  constituents_csv: data/constituents/nifty100_current.csv
+  yahoo_suffix: .NS            # NSE tickers on Yahoo Finance, e.g. RELIANCE -> RELIANCE.NS
+
+benchmark:
+  index_ticker: ^CNX100        # Nifty 100 index on Yahoo Finance
+
+download:
+  start: "2008-01-01"
+  end: "2026-11-30"            # inclusive; the script adds one day because yfinance's end is exclusive
+  auto_adjust: true            # adjusted OHLC (splits, bonuses, dividends); see docs/DATA.md
+  batch_size: 20               # tickers per request, to stay polite with Yahoo's rate limits
+  pause_seconds: 2
+
+paths:
+  raw_prices: data/raw/prices.parquet
+  raw_index: data/raw/index_nifty100.parquet
+  download_meta: data/raw/download_meta.json
+  clean_prices: data/clean/prices.parquet
+  clean_index: data/clean/index_nifty100.parquet
+  calendar: data/clean/calendar.parquet
+  quality_report: reports/data_quality.csv
+  eligibility_plot: reports/eligible_stocks.png
+  eligibility_csv: reports/eligible_stocks.csv
+
+cleaning:
+  # A date counts as an NSE trading day if at least this share of the stocks listed at the
+  # time have a bar on it. Filters out stray rows a single ticker has on a holiday.
+  calendar_min_fraction: 0.5
+  # Daily close-to-close moves bigger than this are FLAGGED for manual review, not removed.
+  # Real moves this large exist (e.g. Yes Bank 2020), so deleting them automatically is unsafe.
+  jump_threshold: 0.40
+  # A "spike" is a big move that reverses the next day (classic bad tick). Also flag-only.
+  spike_threshold: 0.25
+
+eligibility:
+  lookback_months: 12
+  # How many trading days a stock may be missing inside its 12-month lookback and still count
+  # as eligible. PLACEHOLDER: to be confirmed with the person before Phase 6.
+  max_missing_days: 5
+  # The plot only covers the warm-up and in-sample years. Out-of-sample (2019+) stays unseen.
+  plot_start: "2009-01-01"
+  plot_end: "2018-12-31"
+  min_eligible_target: 40

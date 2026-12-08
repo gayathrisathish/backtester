@@ -23,7 +23,7 @@ from backtester.data import DataHandler, HistoricDataHandler
 from backtester.events import MarketEvent, OrderEvent, SignalEvent
 from backtester.execution import ExecutionSettings, SimulatedExecutionHandler
 from backtester.portfolio import Portfolio
-from backtester.strategy import Strategy
+from backtester.strategy import EqualWeight, Strategy
 
 CAPITAL = 1_000_000.0
 
@@ -154,7 +154,7 @@ class RecordingStrategy(Strategy):
         weight = self.weight(event, data)
         if weight is None:
             return []
-        signal = SignalEvent(event.date, self.symbol, weight)
+        signal = SignalEvent(event.date, {self.symbol: weight})
         self.signals.append(signal)
         return [signal]
 
@@ -239,6 +239,135 @@ def run_engine(
     """Run a full backtest on one dataset (optionally with replacement prices)."""
     data = HistoricDataHandler.from_frame(
         ds.prices if prices is None else prices, ds.calendar, [ds.symbol], ds.start, ds.end
+    )
+    backtest = Backtest(
+        data, strategy, Portfolio(data, CAPITAL), RecordingExecution(data, settings)
+    )
+    backtest.run()
+    return backtest
+
+
+# ----- Phase 5: many stocks -------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Universe:
+    """Many stocks' long-format prices plus the trading calendar and backtest window."""
+
+    name: str
+    prices: pd.DataFrame
+    calendar: pd.DatetimeIndex
+    symbols: tuple[str, ...]
+    start: date
+    end: date
+
+    def window_calendar(self) -> pd.DatetimeIndex:
+        cal = self.calendar
+        return cal[(cal >= pd.Timestamp(self.start)) & (cal <= pd.Timestamp(self.end))]
+
+    def wide(self, column: str) -> pd.DataFrame:
+        """One column (open/close) as a calendar x symbol table; NaN where a stock has no bar."""
+        px = self.prices[self.prices["symbol"].isin(self.symbols)]
+        table = px.pivot(index="date", columns="symbol", values=column)
+        return table.reindex(index=self.window_calendar(), columns=list(self.symbols))
+
+
+def synthetic_universes() -> dict[str, Universe]:
+    """A tidy universe, and a messy one with every awkward case a real universe has."""
+    days = pd.bdate_range("2010-01-01", "2011-12-30", name="date")
+    start, end = date(2010, 1, 1), date(2011, 12, 30)
+
+    clean = pd.concat(
+        [random_walk_prices(s, days, seed=10 + i) for i, s in enumerate("ABCDE")],
+        ignore_index=True,
+    )
+
+    no_next = random_walk_prices("EEE", days, seed=24)
+    messy = pd.concat(
+        [
+            random_walk_prices("AAA", days, seed=20, gap_prob=0.05),  # random missing days
+            random_walk_prices("BBB", days[days >= "2010-04-01"], seed=21),  # lists late
+            random_walk_prices("CCC", days[days <= "2011-03-31"], seed=22),  # data stops
+            random_walk_prices("DDD", days, seed=23),
+            no_next.drop(index=1),  # no bar on the day after the first signal
+            random_walk_prices("FFF", days[(days >= "2010-06-01") & (days <= "2011-06-30")], 25),
+        ],
+        ignore_index=True,
+    )
+    symbols = ("AAA", "BBB", "CCC", "DDD", "EEE", "FFF")
+    return {
+        u.name: u
+        for u in [
+            Universe("clean_universe", clean, days, tuple("ABCDE"), start, end),
+            Universe("messy_universe", messy, days, symbols, start, end),
+        ]
+    }
+
+
+def real_universe() -> Universe:
+    """Every stock with in-sample data in the cleaned Phase 1 prices, or skip.
+
+    Stocks that only list after the in-sample end are left out (they have no bars to replay).
+    """
+    ds = real_dataset()
+    window = ds.prices[
+        (ds.prices["date"] >= pd.Timestamp(ds.start)) & (ds.prices["date"] <= pd.Timestamp(ds.end))
+    ]
+    symbols = tuple(sorted(window["symbol"].unique()))
+    return Universe("real_universe", window, ds.calendar, symbols, ds.start, ds.end)
+
+
+class RotatingWeights(Strategy):
+    """Every ``every`` trading days, hand out weights from a fixed cycle, shifted each time.
+
+    Each rebalance therefore has buys, partial sells and full exits across many stocks at
+    once. Test-only; not a trading idea.
+    """
+
+    CYCLE = (0.3, 0.0, 0.15, 0.05, 0.2, 0.0, 0.1)
+
+    def __init__(self, symbols: tuple[str, ...], every: int = 5) -> None:
+        self.symbols = symbols
+        self.every = every
+        self.signals: list[SignalEvent] = []
+        self._day = 0
+
+    def on_market(self, event: MarketEvent, data: DataHandler) -> list[SignalEvent]:
+        self._day += 1
+        if (self._day - 1) % self.every:
+            return []
+        active = [s for s in self.symbols if data.is_active(s)]
+        k = self._day // self.every
+        raw = {s: self.CYCLE[(i + k) % len(self.CYCLE)] for i, s in enumerate(active)}
+        total = sum(raw.values())
+        weights = {s: w / max(total, 1.0) for s, w in raw.items()}
+        signal = SignalEvent(event.date, weights)
+        self.signals.append(signal)
+        return [signal]
+
+
+class RecordingEqualWeight(EqualWeight):
+    """EqualWeight that also remembers its signals."""
+
+    def __init__(self, symbols: tuple[str, ...], rebalance_every: int | None = None) -> None:
+        super().__init__(symbols, rebalance_every)
+        self.signals: list[SignalEvent] = []
+
+    def on_market(self, event: MarketEvent, data: DataHandler) -> list[SignalEvent]:
+        signals = super().on_market(event, data)
+        self.signals += signals
+        return signals
+
+
+def run_universe(
+    u: Universe,
+    strategy: Strategy,
+    prices: pd.DataFrame | None = None,
+    settings: ExecutionSettings = FRICTIONLESS,
+) -> Backtest:
+    """Run a full backtest over a whole universe (optionally with replacement prices)."""
+    data = HistoricDataHandler.from_frame(
+        u.prices if prices is None else prices, u.calendar, list(u.symbols), u.start, u.end
     )
     backtest = Backtest(
         data, strategy, Portfolio(data, CAPITAL), RecordingExecution(data, settings)

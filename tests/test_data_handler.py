@@ -136,3 +136,58 @@ def test_from_parquet_round_trip_and_missing_files(tmp_path: Path):
             date(2010, 1, 1),
             date(2010, 1, 29),
         )
+
+
+# ----- Phase 5: many stocks in sync -------------------------------------------------------
+
+
+def multi_handler():
+    """AAA trades every day; LATE lists on day 2; GAP misses day 1; GONE stops after day 1."""
+    bars = [
+        *toy_bars("AAA"),
+        *toy_bars("LATE", TOY_DAYS[2:]),
+        *[b for b in toy_bars("GAP") if b.date != TOY_DAYS[1]],
+        *toy_bars("GONE", TOY_DAYS[:2]),
+    ]
+    symbols = ["AAA", "LATE", "GAP", "GONE"]
+    return HistoricDataHandler(bars, TOY_DAYS, symbols, TOY_DAYS[0], TOY_DAYS[-1])
+
+
+def test_all_stocks_advance_together_on_the_calendar():
+    data = multi_handler()
+    traded = []
+    while data.update_bars() is not None:
+        traded.append({s for s in data.symbols if data.has_bar_today(s)})
+        for s in data.symbols:  # whatever a stock shows, it is never after today
+            bar = data.get_latest_bar(s)
+            assert bar is None or bar.date <= data.current_date
+    assert traded == [
+        {"AAA", "GAP", "GONE"},
+        {"AAA", "GONE"},  # GAP has a gap on day 1
+        {"AAA", "LATE", "GAP"},  # LATE lists on day 2, GONE has stopped
+        {"AAA", "LATE", "GAP"},
+        {"AAA", "LATE", "GAP"},
+    ]
+
+
+def test_ended_only_after_the_last_bar_and_never_for_a_gap():
+    data = multi_handler()
+    ended, active = [], []
+    while data.update_bars() is not None:
+        ended.append([s for s in data.symbols if data.has_ended(s)])
+        active.append([s for s in data.symbols if data.is_active(s)])
+    assert ended == [[], [], ["GONE"], ["GONE"], ["GONE"]]
+    # GAP stays active through its gap; LATE is not active before it lists.
+    assert active[1] == ["AAA", "GAP", "GONE"]
+    assert active[2] == ["AAA", "LATE", "GAP"]
+    assert data.get_latest_bar("GONE").date == TOY_DAYS[1]  # its last price stays visible
+
+
+def test_nothing_has_ended_before_the_first_day_or_on_the_last_bar():
+    data = multi_handler()
+    assert not data.has_ended("GONE")
+    data.update_bars()
+    data.update_bars()  # day 1 is GONE's last bar: we cannot know yet that it is the last
+    assert not data.has_ended("GONE")
+    with pytest.raises(KeyError):
+        data.has_ended("NOPE")

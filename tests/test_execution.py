@@ -135,3 +135,69 @@ def test_execution_settings_from_config():
     s = ExecutionSettings.from_config(cfg)
     assert s.whole_shares is True
     assert s.slippage_bps >= 0
+
+
+# ----- Phase 5: many stocks, sells first, buying power, ended stocks -----------------------
+
+
+def two_stock_broker(settings: ExecutionSettings | None = None, gone_after: int | None = None):
+    """AAA and BBB with toy prices (open on day 1 = 110). BBB optionally stops early."""
+    bbb_days = TOY_DAYS if gone_after is None else TOY_DAYS[: gone_after + 1]
+    bars = [*toy_bars("AAA"), *toy_bars("BBB", bbb_days)]
+    data = toy_handler(bars, ("AAA", "BBB"))
+    return data, SimulatedExecutionHandler(data, settings)
+
+
+def test_sells_fill_before_buys_whatever_the_order_arrival():
+    data, broker = two_stock_broker()
+    day0 = data.update_bars()
+    broker.on_order(OrderEvent(day0.date, "AAA", Side.BUY, notional=1100.0))
+    broker.on_order(OrderEvent(day0.date, "BBB", Side.SELL, quantity=10.0))
+    fills = broker.on_market(data.update_bars())
+    assert [f.side for f in fills] == [Side.SELL, Side.BUY]
+
+
+def test_buys_are_scaled_down_to_cash_plus_sell_proceeds():
+    data, broker = two_stock_broker(ExecutionSettings(costs=FEES))
+    day0 = data.update_bars()
+    broker.on_order(OrderEvent(day0.date, "BBB", Side.SELL, quantity=10.0))
+    broker.on_order(OrderEvent(day0.date, "AAA", Side.BUY, notional=3000.0))
+    broker.on_order(OrderEvent(day0.date, "BBB", Side.BUY, notional=1000.0))
+    sell, buy_a, buy_b = broker.on_market(data.update_bars(), buying_power=500.0)
+    available = 500.0 + sell.gross_value - sell.commission  # 1100 - fees + 500
+    spent_a = buy_a.gross_value + buy_a.commission
+    spent_b = buy_b.gross_value + buy_b.commission
+    assert spent_a + spent_b == pytest.approx(available, rel=1e-9)
+    assert spent_a + spent_b <= available
+    assert spent_a / spent_b == pytest.approx(3.0)  # both scaled by the same factor
+
+
+def test_buys_within_buying_power_are_not_touched():
+    data, broker = two_stock_broker()
+    day0 = data.update_bars()
+    broker.on_order(OrderEvent(day0.date, "AAA", Side.BUY, notional=1100.0))
+    (fill,) = broker.on_market(data.update_bars(), buying_power=5000.0)
+    assert fill.quantity == pytest.approx(10.0)
+
+
+def test_no_cash_means_no_buy():
+    data, broker = two_stock_broker()
+    day0 = data.update_bars()
+    broker.on_order(OrderEvent(day0.date, "AAA", Side.BUY, notional=1100.0))
+    assert broker.on_market(data.update_bars(), buying_power=0.0) == []
+    assert len(broker.unfilled_orders) == 1
+
+
+def test_stock_whose_data_ended_sells_at_its_last_close_and_cancels_buys():
+    s = ExecutionSettings(costs=FEES, slippage_bps=10)
+    data, broker = two_stock_broker(s, gone_after=1)  # BBB's last bar is day 1 (close 115)
+    data.update_bars()
+    day1 = data.update_bars()
+    broker.on_order(OrderEvent(day1.date, "BBB", Side.SELL, quantity=4.0))
+    broker.on_order(OrderEvent(day1.date, "BBB", Side.BUY, notional=1000.0))
+    (fill,) = broker.on_market(data.update_bars())  # day 2: BBB has no bar, data has ended
+    assert (fill.date, fill.side, fill.quantity) == (TOY_DAYS[2], Side.SELL, 4.0)
+    assert fill.fill_price == pytest.approx(115.0 * 0.999)  # last close, with slippage
+    assert fill.commission == pytest.approx(4 * fill.fill_price * 0.001 + 15.0)
+    assert [o.side for o in broker.cancelled_orders] == [Side.BUY]
+    assert broker.pending_orders == []

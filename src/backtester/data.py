@@ -66,13 +66,35 @@ class DataHandler(ABC):
         bar = self.get_latest_bar(symbol)
         return bar is not None and bar.date == self.current_date
 
+    @abstractmethod
+    def has_ended(self, symbol: str) -> bool:
+        """True once ``symbol``'s data has stopped for good: it will never trade again.
+
+        Becomes True on the first trading day AFTER its last bar, never on the last bar
+        itself. This stands in for a delisting notice, which a live system would get from
+        the exchange: on the day it happens we know the stock is gone, but not before.
+        """
+
+    def is_active(self, symbol: str) -> bool:
+        """Listed (has traded at least once up to today) and its data has not ended.
+
+        An active stock may still have a one-off gap today; orders for it then wait.
+        """
+        return self.get_latest_bar(symbol) is not None and not self.has_ended(symbol)
+
 
 class HistoricDataHandler(DataHandler):
     """Replays historic bars day by day, following a trading calendar.
 
     The calendar (built from the data in Phase 1) drives the clock, not each stock's own
-    dates. A stock with no bar on a trading day simply has nothing new that day; its latest
-    bar stays the previous one. Missing days are never filled in.
+    dates, so every stock moves forward in sync: on each trading day, every symbol's bar for
+    that day (if it has one) is released at the same moment. A stock with no bar on a trading
+    day simply has nothing new that day; its latest bar stays the previous one. Missing days
+    are never filled in. A stock that lists late is invisible (no bars) until its first day.
+
+    A stock's data "ends" after its last loaded bar (``has_ended``). One edge case: data is
+    only loaded up to ``end``, so a stock whose only missing day is the very last day of the
+    window looks ended on that last day. That can only affect the final day of a run.
 
     Only bars dated up to ``end`` are loaded at all, so the backtest cannot reach data after
     its own window even by mistake. Bars before ``start`` are not loaded either (warm-up
@@ -200,3 +222,14 @@ class HistoricDataHandler(DataHandler):
         released = self._released[symbol]
         # Slicing returns a new list, so callers cannot reach the hidden future bars.
         return self._bars[symbol][max(0, released - n) : released]
+
+    def has_ended(self, symbol: str) -> bool:
+        if symbol not in self._bars:
+            raise KeyError(f"unknown symbol {symbol!r}")
+        series = self._bars[symbol]
+        # All bars released and today is past the last one: nothing more will ever arrive.
+        return (
+            self._current_date is not None
+            and self._released[symbol] == len(series)
+            and self._current_date > series[-1].date
+        )

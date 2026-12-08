@@ -12,9 +12,11 @@ types) because the event loop runs without pandas.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import Enum
+from types import MappingProxyType
 
 
 class Side(Enum):
@@ -35,23 +37,45 @@ class MarketEvent:
     date: date
 
 
+# Weights may sum to slightly more than 1 through float rounding (10 x 0.1 = 1.0000000000000002).
+_WEIGHT_SUM_TOLERANCE = 1e-9
+
+
 @dataclass(frozen=True)
 class SignalEvent:
-    """A strategy's wish for how much of the portfolio should be in ``symbol``.
+    """A strategy's complete target portfolio for ``date``: ``weights = {symbol: weight}``.
 
-    ``target_weight`` is a fraction of total equity: 1.0 means fully invested, 0.0 means no
-    position. Signals say WHAT the strategy wants, not how many shares to trade; turning that
-    into orders is the Portfolio's job. Phase 5 extends this to many symbols at once.
+    Each weight is a fraction of total equity: 0.1 means "10% of the portfolio in this stock".
+    Weights must be in [0, 1] and sum to at most 1 (long-only, no leverage); whatever is left
+    is held as cash. Signals say WHAT the strategy wants to hold, not how many shares to
+    trade; turning that into orders is the Portfolio's job.
+
+    The mapping is the WHOLE target: any symbol not listed has a target weight of 0, so a
+    stock that is held but missing from ``weights`` gets sold. A strategy can never leave an
+    old position behind by forgetting to mention it.
+
+    Phase 5 extended the Phase 2 single-symbol ``target_weight`` to this mapping: the
+    Portfolio has to see every target at once to sell first and then buy with the proceeds.
     """
 
     date: date
-    symbol: str
-    target_weight: float
+    weights: Mapping[str, float]
 
     def __post_init__(self) -> None:
-        # Long-only, no leverage (docs/PROJECT.md).
-        if not 0.0 <= self.target_weight <= 1.0:
-            raise ValueError(f"target_weight must be in [0, 1], got {self.target_weight}")
+        # Copy into a read-only view, so neither the strategy nor the portfolio can change the
+        # signal after it was emitted (the dataclass being frozen only protects the field).
+        weights = MappingProxyType(dict(self.weights))
+        for symbol, weight in weights.items():
+            if not 0.0 <= weight <= 1.0:
+                raise ValueError(f"weight for {symbol} must be in [0, 1], got {weight}")
+        total = sum(weights.values())
+        if total > 1.0 + _WEIGHT_SUM_TOLERANCE:
+            raise ValueError(f"weights sum to {total}, more than 1 would need leverage")
+        object.__setattr__(self, "weights", weights)
+
+    def weight(self, symbol: str) -> float:
+        """Target weight for ``symbol`` (0.0 if it is not in the target portfolio)."""
+        return self.weights.get(symbol, 0.0)
 
 
 @dataclass(frozen=True)

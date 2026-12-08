@@ -97,8 +97,14 @@ class HistoricDataHandler(DataHandler):
     window looks ended on that last day. That can only affect the final day of a run.
 
     Only bars dated up to ``end`` are loaded at all, so the backtest cannot reach data after
-    its own window even by mistake. Bars before ``start`` are not loaded either (warm-up
-    history for the momentum lookback is a Phase 6 decision).
+    its own window even by mistake.
+
+    Warm-up (Phase 6): bars from ``history_start`` up to the day before ``start`` are loaded
+    as already-past history. They are visible through ``get_latest_bars`` from the first
+    replayed day, but those days are never replayed, so no strategy can trade on them and the
+    equity curve starts at ``start``. This is how the 12-month momentum lookback gets its
+    2009 data while trading starts in 2010. Without ``history_start`` nothing before ``start``
+    is loaded.
     """
 
     def __init__(
@@ -108,19 +114,25 @@ class HistoricDataHandler(DataHandler):
         symbols: Sequence[str],
         start: date,
         end: date,
+        history_start: date | None = None,
     ) -> None:
         if start > end:
             raise ValueError(f"start {start} is after end {end}")
+        if history_start is not None and history_start > start:
+            raise ValueError(f"history_start {history_start} is after start {start}")
+        first = start if history_start is None else history_start
         if not symbols:
             raise ValueError("at least one symbol is required")
         if len(set(symbols)) != len(symbols):
             raise ValueError(f"duplicate symbols in {list(symbols)}")
 
         self._symbols = tuple(symbols)
-        self._calendar: list[date] = sorted(d for d in calendar if start <= d <= end)
+        loaded_days = sorted(d for d in calendar if first <= d <= end)
+        # Only [start, end] is replayed; earlier loaded days are warm-up history.
+        self._calendar: list[date] = [d for d in loaded_days if d >= start]
         if not self._calendar:
             raise ValueError(f"no trading days between {start} and {end}")
-        trading_days = set(self._calendar)
+        trading_days = set(loaded_days)
 
         self._bars: dict[str, list[Bar]] = {s: [] for s in self._symbols}
         for bar in bars:
@@ -135,13 +147,18 @@ class HistoricDataHandler(DataHandler):
 
         empty = [s for s, series in self._bars.items() if not series]
         if empty:
-            raise ValueError(f"no bars between {start} and {end} for {empty}")
+            raise ValueError(f"no bars between {first} and {end} for {empty}")
 
         # Replay state: index of the next calendar day, and per symbol how many of its bars
         # have been "released" (bars[:released] are visible; the rest are the future).
+        # Warm-up bars (before start) count as released from the outset, but nothing at all is
+        # visible until the first update_bars() call, so "before the first day" stays empty.
         self._day_index = 0
         self._current_date: date | None = None
         self._released: dict[str, int] = {s: 0 for s in self._symbols}
+        self._history: dict[str, int] = {
+            s: sum(1 for b in series if b.date < start) for s, series in self._bars.items()
+        }
 
     @classmethod
     def from_frame(
@@ -151,15 +168,17 @@ class HistoricDataHandler(DataHandler):
         symbols: Sequence[str],
         start: date,
         end: date,
+        history_start: date | None = None,
     ) -> HistoricDataHandler:
         """Build from long-format prices (date, symbol, open, high, low, close, volume).
 
         Filtering happens here with pandas, before any Bar objects exist, so data after ``end``
-        is dropped at load time.
+        (and before the warm-up) is dropped at load time.
         """
+        first = start if history_start is None else history_start
         df = prices[prices["symbol"].isin(symbols)].copy()
         df["date"] = pd.to_datetime(df["date"])
-        df = df[(df["date"] >= pd.Timestamp(start)) & (df["date"] <= pd.Timestamp(end))]
+        df = df[(df["date"] >= pd.Timestamp(first)) & (df["date"] <= pd.Timestamp(end))]
         bars = [
             Bar(
                 date=row.date.date(),
@@ -173,7 +192,7 @@ class HistoricDataHandler(DataHandler):
             for row in df.itertuples(index=False)
         ]
         cal = [pd.Timestamp(d).date() for d in calendar]
-        return cls(bars, cal, symbols, start, end)
+        return cls(bars, cal, symbols, start, end, history_start)
 
     @classmethod
     def from_parquet(
@@ -183,6 +202,7 @@ class HistoricDataHandler(DataHandler):
         symbols: Sequence[str],
         start: date,
         end: date,
+        history_start: date | None = None,
     ) -> HistoricDataHandler:
         """Load the cleaned Phase 1 Parquet files. Never downloads; fails if they are missing."""
         prices = load_prices(prices_path)
@@ -191,7 +211,7 @@ class HistoricDataHandler(DataHandler):
                 f"{calendar_path} not found. Run `uv run python scripts/clean_data.py` first."
             )
         calendar = pd.DatetimeIndex(pd.read_parquet(calendar_path)["date"])
-        return cls.from_frame(prices, calendar, symbols, start, end)
+        return cls.from_frame(prices, calendar, symbols, start, end, history_start)
 
     @property
     def symbols(self) -> tuple[str, ...]:
@@ -208,7 +228,7 @@ class HistoricDataHandler(DataHandler):
         self._day_index += 1
         self._current_date = today
         for symbol, series in self._bars.items():
-            n = self._released[symbol]
+            n = max(self._released[symbol], self._history[symbol])
             while n < len(series) and series[n].date <= today:
                 n += 1
             self._released[symbol] = n

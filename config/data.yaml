@@ -41,7 +41,8 @@ cleaning:
 eligibility:
   lookback_months: 12
   # How many trading days a stock may be missing inside its 12-month lookback and still count
-  # as eligible. PLACEHOLDER: to be confirmed with the person before Phase 6.
+  # as eligible. Confirmed at 5. The strategy reads its own copy from config/backtest.yaml
+  # (momentum.max_missing_days); keep the two equal.
   max_missing_days: 5
   # The plot only covers the warm-up and in-sample years. Out-of-sample (2019+) stays unseen.
   plot_start: "2009-01-01"

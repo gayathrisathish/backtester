@@ -11,6 +11,11 @@ start: "2010-01-01"
 end: "2018-12-31"
 in_sample_end: "2018-12-31"
 
+# Warm-up (Phase 6): bars from here up to `start` are loaded as history only. The momentum
+# lookback can read them, but those days are never replayed, so nothing trades before `start`
+# (docs/PROJECT.md: "2009: warm-up only, no trades").
+warmup_start: "2009-01-01"
+
 buy_and_hold:
   # Any symbol from the Nifty 100 list (without the .NS suffix). It is the engine demo only, not a
   # strategy choice; override it with --symbol.
@@ -35,3 +40,17 @@ execution:
     stamp_duty_rate: 0.00015    # stamp duty 0.015%, buys only
     gst_rate: 0.18              # GST 18% on brokerage + exchange + SEBI fees
     dp_charge_per_sell: 15.34   # depository charge per stock sold, incl. GST (Zerodha: ₹15.34)
+
+# Phase 6: cross-sectional momentum (docs/PROJECT.md). These are the spec's values, fixed in
+# advance; they are NOT tuned. Phase 8 checks robustness across lookback {6, 9, 12} x
+# top_n {5, 10, 20} instead of picking the best one.
+momentum:
+  lookback_months: 12     # momentum measured from the month-end 12 months ago ...
+  skip_months: 1          # ... to the month-end 1 month ago (skip the latest month: reversal)
+  top_n: 10               # hold the 10 highest-momentum eligible stocks, equal weight
+  # Eligibility: at most this many trading days without a bar between the lookback month-end
+  # and today. Same value as the Phase 1 eligibility plot (config/data.yaml), confirmed by you.
+  max_missing_days: 5
+
+momentum_output:
+  rebalances_csv: reports/momentum_rebalances.csv   # picks, turnover and costs per month-end

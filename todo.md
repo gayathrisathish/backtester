@@ -40,10 +40,10 @@
 - [x] Test: an equal-weight portfolio of all stocks behaves sensibly
 
 **Phase 6: The momentum strategy**
-- [ ] Detect month-end rebalance dates from the trading calendar
-- [ ] 12-1 momentum signal, with an eligibility filter (12 months of history, no gaps)
-- [ ] Rank, pick the top 10, equal weight
-- [ ] Put all parameters in a config file (lookback, skip, top N, costs, dates)
+- [x] Detect month-end rebalance dates from the trading calendar
+- [x] 12-1 momentum signal, with an eligibility filter (12 months of history, no gaps)
+- [x] Rank, pick the top 10, equal weight
+- [x] Put all parameters in a config file (lookback, skip, top N, costs, dates)
 
 **Phase 7: Metrics and reporting**
 - [ ] Metrics: CAGR, volatility, Sharpe, max drawdown, turnover, total costs

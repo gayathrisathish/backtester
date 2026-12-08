@@ -68,3 +68,18 @@ def toy_handler(bars: list[Bar] | None = None, symbols: tuple[str, ...] = ("AAA"
     """A HistoricDataHandler over TOY_DAYS."""
     bars = toy_bars() if bars is None else bars
     return HistoricDataHandler(bars, TOY_DAYS, list(symbols), TOY_DAYS[0], TOY_DAYS[-1])
+
+
+# ----- Correctness (Phase 3) datasets ------------------------------------------------------
+
+
+@pytest.fixture(
+    params=["random_walk_with_gaps", "lists_after_start", "gap_after_signal", "real_in_sample"]
+)
+def dataset(request):
+    """Every correctness test runs on each synthetic edge case and, if present, real data."""
+    from tests.engine_testkit import real_dataset, synthetic_datasets
+
+    if request.param == "real_in_sample":
+        return real_dataset()  # skips when data/clean/ is missing
+    return synthetic_datasets()[request.param]

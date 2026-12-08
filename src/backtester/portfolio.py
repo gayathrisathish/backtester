@@ -22,6 +22,13 @@ from backtester.events import FillEvent, OrderEvent, Side, SignalEvent
 # 1e-6 rupees on a ₹10 lakh book is far below anything meaningful.
 _RUPEE_TOLERANCE = 1e-6
 
+# Relative tolerance for the negative-cash check, as a fraction of the fill's value.
+# A buy sized as quantity = notional / price and booked as quantity * price can miss the
+# notional by a few ulps (~1e-16 relative). A fixed rupee tolerance fails once the book is
+# large: a ₹5e10 buy can overshoot by ~1e-5 rupees. 1e-12 is far above float noise and far
+# below any real overdraft (on a ₹10 lakh fill it is 1e-6 rupees, same as the fixed floor).
+_RELATIVE_TOLERANCE = 1e-12
+
 
 @dataclass(frozen=True)
 class EquityPoint:
@@ -128,10 +135,17 @@ class Portfolio:
             self._cash += fill.gross_value - fill.commission
             held -= fill.quantity
 
-        if self._cash < -_RUPEE_TOLERANCE:
+        # Tolerance scales with the trade, so float noise on a huge fill is not an overdraft,
+        # while a real overdraft (any meaningful fraction of the fill) still raises.
+        tolerance = max(
+            _RUPEE_TOLERANCE, _RELATIVE_TOLERANCE * (fill.gross_value + fill.commission)
+        )
+        if self._cash < -tolerance:
             raise RuntimeError(f"cash went negative ({self._cash:.6f}) after {fill}")
-        # Spending all cash can leave -0.0000000001 from float rounding; that is zero.
-        self._cash = max(self._cash, 0.0)
+        if fill.side is Side.BUY and self._cash < 0.0:
+            # Spending the full notional can leave a tiny negative residual from float
+            # rounding (within tolerance, checked above); that is zero cash, not debt.
+            self._cash = 0.0
 
         # Drop positions that are zero up to float noise, so a closed position is really gone.
         if abs(held) <= 1e-9:

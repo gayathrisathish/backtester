@@ -1,0 +1,69 @@
+
+**Phase 0: Setup**
+- [ ] Install a native arm64 Python (via `uv`) and create the project with a venv
+- [ ] Set up the folder structure: `data/`, `engine/`, `strategies/`, `tests/`, `notebooks/`, `reports/`
+- [ ] Start a git repo and push it to GitHub from day one
+- [ ] Add the basics: pandas, numpy, pyarrow, yfinance, matplotlib, pytest
+
+**Phase 1: Data**
+- [ ] Get the current Nifty 100 constituent list (CSV from NSE / niftyindices)
+- [ ] Write a download script: daily OHLCV for all 100 tickers plus the Nifty 100 index, from 2008 to Nov 2026
+- [ ] Save everything to Parquet, and never re-download inside the backtest
+- [ ] Clean the data: check for missing days, zero or negative prices, and suspicious jumps; decide on adjusted vs raw prices
+- [ ] Build an NSE trading calendar from the data
+- [ ] Plot eligible stocks over time to confirm the 2010 start makes sense
+
+**Phase 2: Engine core (single stock, no costs)**
+- [ ] Event dataclasses: `MarketEvent`, `SignalEvent`, `OrderEvent`, `FillEvent`
+- [ ] Event queue and main loop
+- [ ] `DataHandler`: streams one bar at a time; `get_latest_bars(symbol, n)` returns data only up to "now"
+- [ ] `Portfolio`: tracks cash, positions and an equity curve
+- [ ] `ExecutionHandler`: fills at the next bar's open, no costs yet
+- [ ] Buy-and-hold strategy as the first test strategy
+
+**Phase 3: Prove the engine is correct**
+- [ ] Test: buy-and-hold through the engine matches a one-line pandas calculation
+- [ ] Test: look-ahead. The strategy must not be able to see future bars
+- [ ] Test: cash and positions always reconcile (no money appearing from nowhere)
+
+**Phase 4: Realism**
+- [ ] Transaction cost model (brokerage, STT, exchange fees, stamp duty, GST), configurable
+- [ ] Slippage in basis points, configurable
+- [ ] Whole-share rounding, so you can't buy 3.7 shares
+- [ ] Rerun the Phase 3 tests
+
+**Phase 5: Multi-asset and target weights**
+- [ ] DataHandler streams all stocks in sync, by date
+- [ ] Strategy emits target weights (`{symbol: weight}`) instead of buy/sell signals
+- [ ] Portfolio turns target weights into rebalancing orders (sells first, then buys)
+- [ ] Track turnover and costs per rebalance
+- [ ] Test: an equal-weight portfolio of all stocks behaves sensibly
+
+**Phase 6: The momentum strategy**
+- [ ] Detect month-end rebalance dates from the trading calendar
+- [ ] 12-1 momentum signal, with an eligibility filter (12 months of history, no gaps)
+- [ ] Rank, pick the top 10, equal weight
+- [ ] Put all parameters in a config file (lookback, skip, top N, costs, dates)
+
+**Phase 7: Metrics and reporting**
+- [ ] Metrics: CAGR, volatility, Sharpe, max drawdown, turnover, total costs
+- [ ] Benchmarks: the Nifty 100 index and an equal-weight universe
+- [ ] Plots: equity curve vs benchmarks, drawdown chart, monthly returns heatmap
+- [ ] Save each run's config and results together so runs can be reproduced
+
+**Phase 8: Honest evaluation**
+- [ ] Develop and debug on 2010–2018 only
+- [ ] Freeze the rules, then run 2019–Nov 2026 once
+- [ ] Robustness grid: lookback of 6, 9 or 12 months × top 5, 10 or 20
+- [ ] Cost sensitivity: rerun with costs doubled
+- [ ] Look at the 2020 crash and rebound specifically (momentum crash check)
+
+**Phase 9: Survivorship upgrade (v2, optional but strong)**
+- [ ] Collect NSE's historical Nifty 100 index change announcements
+- [ ] Build point-in-time membership: which stocks were in the index on each date
+- [ ] Rerun with point-in-time membership and report the v1 vs v2 gap
+
+**Phase 10: Polish**
+- [ ] README: what the project is, architecture diagram, design decisions, results, **known limitations**
+- [ ] Clean up the code, add type hints and docstrings, make sure the tests pass
+- [ ] A short write-up or blog post of the findings (good for your resume and LinkedIn)

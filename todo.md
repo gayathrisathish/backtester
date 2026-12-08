@@ -1,9 +1,9 @@
 
 **Phase 0: Setup**
 - [ ] Install a native arm64 Python (via `uv`) and create the project with a venv
-- [ ] Set up the folder structure: `data/`, `engine/`, `strategies/`, `tests/`, `notebooks/`, `reports/`
-- [ ] Start a git repo and push it to GitHub from day one
-- [ ] Add the basics: pandas, numpy, pyarrow, yfinance, matplotlib, pytest
+- [x] Set up the folder structure: `data/`, `engine/`, `strategies/`, `tests/`, `notebooks/`, `reports/`
+- [x] Start a git repo and push it to GitHub from day one
+- [x] Add the basics: pandas, numpy, pyarrow, yfinance, matplotlib, pytest
 
 **Phase 1: Data**
 - [ ] Get the current Nifty 100 constituent list (CSV from NSE / niftyindices)

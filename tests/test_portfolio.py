@@ -88,6 +88,25 @@ def test_overselling_and_overdraft_are_refused():
         pf.on_fill(buy(1, CAPITAL, 110.0))
 
 
+def test_huge_full_cash_buy_tolerates_float_noise_but_not_overdraft():
+    # quantity = notional / price, booked as quantity * price, overshoots this notional by
+    # ~7.6e-6 rupees: above the fixed 1e-6 floor, but only ~1.5e-16 of the trade value.
+    capital, price = 50_123_456_789.37, 337.27
+    data = toy_handler()
+    data.update_bars()
+    pf = Portfolio(data, capital)
+    fill = FillEvent(TOY_DAYS[0], "AAA", Side.BUY, capital / price, price)
+    assert capital - fill.gross_value < -1e-6  # guards that this case really overshoots
+    pf.on_fill(fill)
+    assert pf.cash == 0.0  # residual is clamped to zero, not left as tiny debt
+    assert pf.positions == {"AAA": capital / price}
+
+    # A real overdraft at the same scale (one extra rupee) is still refused.
+    pf = Portfolio(data, capital)
+    with pytest.raises(RuntimeError, match="negative"):
+        pf.on_fill(FillEvent(TOY_DAYS[0], "AAA", Side.BUY, (capital + 1.0) / price, price))
+
+
 def test_mark_to_market_uses_latest_close():
     data, pf = started(2)
     pf.on_fill(buy(1, 100.0, 110.0))

@@ -22,9 +22,9 @@
 - [x] Buy-and-hold strategy as the first test strategy
 
 **Phase 3: Prove the engine is correct**
-- [ ] Test: buy-and-hold through the engine matches a one-line pandas calculation
-- [ ] Test: look-ahead. The strategy must not be able to see future bars
-- [ ] Test: cash and positions always reconcile (no money appearing from nowhere)
+- [x] Test: buy-and-hold through the engine matches a one-line pandas calculation
+- [x] Test: look-ahead. The strategy must not be able to see future bars
+- [x] Test: cash and positions always reconcile (no money appearing from nowhere)
 
 **Phase 4: Realism**
 - [ ] Transaction cost model (brokerage, STT, exchange fees, stamp duty, GST), configurable

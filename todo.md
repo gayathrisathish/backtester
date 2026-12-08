@@ -14,12 +14,12 @@
 - [ ] Plot eligible stocks over time to confirm the 2010 start makes sense — script ready, run `scripts/plot_eligibility.py`
 
 **Phase 2: Engine core (single stock, no costs)**
-- [ ] Event dataclasses: `MarketEvent`, `SignalEvent`, `OrderEvent`, `FillEvent`
-- [ ] Event queue and main loop
-- [ ] `DataHandler`: streams one bar at a time; `get_latest_bars(symbol, n)` returns data only up to "now"
-- [ ] `Portfolio`: tracks cash, positions and an equity curve
-- [ ] `ExecutionHandler`: fills at the next bar's open, no costs yet
-- [ ] Buy-and-hold strategy as the first test strategy
+- [x] Event dataclasses: `MarketEvent`, `SignalEvent`, `OrderEvent`, `FillEvent`
+- [x] Event queue and main loop
+- [x] `DataHandler`: streams one bar at a time; `get_latest_bars(symbol, n)` returns data only up to "now"
+- [x] `Portfolio`: tracks cash, positions and an equity curve
+- [x] `ExecutionHandler`: fills at the next bar's open, no costs yet
+- [x] Buy-and-hold strategy as the first test strategy
 
 **Phase 3: Prove the engine is correct**
 - [ ] Test: buy-and-hold through the engine matches a one-line pandas calculation

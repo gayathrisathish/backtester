@@ -1,8 +1,12 @@
-"""Shared synthetic data for the data-prep tests. No network, no real prices."""
+"""Shared synthetic data for the data-prep and engine tests. No network, no real prices."""
+
+from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
 import pytest
+
+from backtester.data import Bar, HistoricDataHandler
 
 
 def make_bars(symbol: str, dates: pd.DatetimeIndex, start_price: float = 100.0) -> pd.DataFrame:
@@ -40,3 +44,27 @@ def clean_universe(weekdays: pd.DatetimeIndex) -> pd.DataFrame:
         ],
         ignore_index=True,
     )
+
+
+# ----- Engine (Phase 2) helpers ----------------------------------------------------------
+
+TOY_DAYS = [date(2010, 1, 4) + timedelta(days=i) for i in range(5)]  # Mon 4 to Fri 8 Jan 2010
+
+
+def toy_bars(symbol: str = "AAA", days: list[date] | None = None) -> list[Bar]:
+    """Bars whose prices make every test number easy to check by hand.
+
+    Day i (0-based) has open = 100 + 10i and close = 105 + 10i, so open and close always
+    differ: a fill at the wrong one is caught immediately.
+    """
+    days = TOY_DAYS if days is None else days
+    return [
+        Bar(d, symbol, 100.0 + 10 * i, 120.0 + 10 * i, 95.0 + 10 * i, 105.0 + 10 * i, 1000.0)
+        for i, d in enumerate(days)
+    ]
+
+
+def toy_handler(bars: list[Bar] | None = None, symbols: tuple[str, ...] = ("AAA",)):
+    """A HistoricDataHandler over TOY_DAYS."""
+    bars = toy_bars() if bars is None else bars
+    return HistoricDataHandler(bars, TOY_DAYS, list(symbols), TOY_DAYS[0], TOY_DAYS[-1])

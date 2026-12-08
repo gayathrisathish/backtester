@@ -1,0 +1,90 @@
+"""Run buy-and-hold on one stock through the event-driven engine and plot its equity curve.
+
+Usage (from the repo root):
+    uv run python scripts/run_buy_and_hold.py                    # symbol from config
+    uv run python scripts/run_buy_and_hold.py --symbol TCS
+
+Phase 2 demo: no transaction costs, no slippage, fractional shares. Reads the cleaned Parquet
+files from Phase 1 and never downloads. Refuses to run past the in-sample end date.
+"""
+
+import argparse
+import sys
+from datetime import date
+
+import matplotlib
+
+matplotlib.use("Agg")  # write to file, no window needed
+import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter
+
+from backtester.backtest import Backtest
+from backtester.config import load_config, repo_path
+from backtester.data import HistoricDataHandler
+from backtester.execution import SimulatedExecutionHandler
+from backtester.portfolio import Portfolio
+from backtester.strategy import BuyAndHold
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--config", default="config/backtest.yaml")
+    parser.add_argument("--symbol", help="override buy_and_hold.symbol from the config")
+    args = parser.parse_args()
+
+    cfg = load_config(args.config)
+    data_paths = load_config(cfg["data_config"])["paths"]
+    symbol = args.symbol or cfg["buy_and_hold"]["symbol"]
+    start = date.fromisoformat(str(cfg["start"]))
+    end = date.fromisoformat(str(cfg["end"]))
+    in_sample_end = date.fromisoformat(str(cfg["in_sample_end"]))
+    if end > in_sample_end:
+        print(
+            f"Refusing to run: end {end} is after the in-sample end {in_sample_end}. "
+            "The out-of-sample period stays untouched until the rules are frozen.",
+            file=sys.stderr,
+        )
+        return 1
+
+    data = HistoricDataHandler.from_parquet(
+        repo_path(data_paths["clean_prices"]),
+        repo_path(data_paths["calendar"]),
+        [symbol],
+        start,
+        end,
+    )
+    portfolio = Portfolio(data, cfg["initial_capital"])
+    backtest = Backtest(data, BuyAndHold(symbol), portfolio, SimulatedExecutionHandler(data))
+    backtest.run()
+
+    equity = portfolio.equity_frame()["total"]
+    first_fill = portfolio.fills[0]
+    print(f"Buy-and-hold {symbol}, {equity.index[0]:%Y-%m-%d} to {equity.index[-1]:%Y-%m-%d}")
+    print(
+        f"  Bought {first_fill.quantity:,.4f} shares at {first_fill.fill_price:,.2f} "
+        f"(open of {first_fill.date})"
+    )
+    print(f"  Start equity: ₹{portfolio.initial_capital:,.0f}")
+    print(f"  End equity:   ₹{equity.iloc[-1]:,.0f}")
+    print(f"  Total return: {equity.iloc[-1] / portfolio.initial_capital - 1:+.2%}")
+    print("  (Phase 2 engine check: no costs, no slippage, fractional shares.)")
+
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    ax.plot(equity.index, equity.to_numpy() / 1e5, color="#257de0", linewidth=2)
+    ax.set_title(f"Buy-and-hold {symbol}: portfolio equity (no costs)", color="#191919")
+    ax.set_ylabel("equity (₹ lakh)", color="#666666")
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.tick_params(colors="#666666")
+    ax.grid(axis="y", alpha=0.3)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    out = repo_path(cfg["output"]["plot"].format(symbol=symbol))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=150)
+    print(f"Plot: {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

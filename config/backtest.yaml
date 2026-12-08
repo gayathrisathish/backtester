@@ -1,0 +1,20 @@
+# Phase 2 backtest settings: buy-and-hold on one stock, no costs.
+# Paths are relative to the repository root.
+
+data_config: config/data.yaml   # where the cleaned prices and trading calendar live
+
+initial_capital: 1000000        # ₹10,00,000 (decided in CLAUDE.md)
+
+# In-sample only. The out-of-sample period (2019 onward) is off-limits until the rules are
+# frozen; the run script refuses any end date after in_sample_end.
+start: "2010-01-01"
+end: "2018-12-31"
+in_sample_end: "2018-12-31"
+
+buy_and_hold:
+  # Any symbol from the Nifty 100 list (without the .NS suffix). It is the engine demo only, not a
+  # strategy choice; override it with --symbol.
+  symbol: RELIANCE
+
+output:
+  plot: reports/buy_and_hold_{symbol}.png

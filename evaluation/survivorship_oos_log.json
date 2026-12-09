@@ -1,0 +1,17 @@
+[
+  {
+    "started_at": "2026-12-09T17:22:34",
+    "status": "completed",
+    "kind": "survivorship_v2_out_of_sample",
+    "rules_sha256": "36b7dc5e92e3cfb496e008558d015afa5ef9ad465eb990f48e835aa9442508d7",
+    "v1_run": "2026-12-09_160519_oos-momentum-12-1-top10",
+    "git": {
+      "commit": "694bc963516d071db71df559ed8148e083abbbd4",
+      "uncommitted_changes": false
+    },
+    "forced": false,
+    "reason": "",
+    "finished_at": "2026-12-09T17:22:36",
+    "run_id": "2026-12-09_172236_surv-v2-momentum-12-1-top10"
+  }
+]

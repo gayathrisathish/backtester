@@ -29,6 +29,7 @@ import pandas as pd
 from backtester.benchmarks import equal_weight_benchmark, index_benchmark, run_engine
 from backtester.config import repo_path
 from backtester.execution import ExecutionSettings
+from backtester.membership import Membership
 from backtester.metrics import Metrics, compute_metrics
 from backtester.portfolio import Portfolio
 from backtester.reporting import file_sha256, make_run_id, save_run, trades_frame
@@ -39,8 +40,7 @@ COMMON_NOTES = [
     "Sharpe uses a risk-free rate of {rf:.1%} (CLAUDE.md decision). Indian T-bills paid roughly "
     "4-8% over this period, so this Sharpe is higher than an excess-return Sharpe would be.",
     "Cost rates are PLACEHOLDERS until verified (docs/COSTS.md); do not present them as accurate.",
-    "Universe = today's Nifty 100 list (survivorship bias: stocks that left the index are "
-    "missing). It affects the strategy and the equal-weight benchmark alike.",
+    "{universe_note}",
     "Nifty 100 benchmark is a price index: no dividends (handicapped by ~1-1.5% a year vs the "
     "dividend-adjusted stocks) and no costs.",
     "Equal-weight benchmark trades through the same engine with the same costs, on the "
@@ -53,6 +53,18 @@ IN_SAMPLE_NOTE = (
 OUT_OF_SAMPLE_NOTE = (
     "OUT-OF-SAMPLE run (after in_sample_end {ise}), made once by scripts/run_out_of_sample.py "
     "with rules frozen beforehand; the freeze record is in this manifest."
+)
+
+# Which universe a run used. v1 is the default everywhere; v2 only comes from Phase 9.
+V1_UNIVERSE_NOTE = (
+    "Universe = today's Nifty 100 list (survivorship bias: stocks that left the index are "
+    "missing). It affects the strategy and the equal-weight benchmark alike."
+)
+V2_UNIVERSE_NOTE = (
+    "Universe = point-in-time Nifty 100 membership (v2, Phase 9): on each signal date only "
+    "that day's index members can be picked, by the strategy and the equal-weight benchmark "
+    "alike. Ex-members with no Yahoo price data cannot be picked, so a little survivorship "
+    "bias remains; docs/SURVIVORSHIP.md reports that coverage."
 )
 
 SERIES_LABELS = {"equal_weight": "Equal-weight universe", "nifty100": "Nifty 100 index"}
@@ -114,29 +126,41 @@ class MarketData:
         return {k: file_sha256(p) for k, p in self.files.items()}
 
 
-def data_files(data_cfg: Mapping[str, Any]) -> dict[str, Path]:
-    """The three cleaned Phase 1 files every backtest reads."""
+def data_files(data_cfg: Mapping[str, Any], prices_key: str = "clean_prices") -> dict[str, Path]:
+    """The three cleaned files every backtest reads.
+
+    ``prices_key`` picks the stock-price file from ``paths`` in config/data.yaml: the v1 file
+    by default, or ``clean_prices_v2`` (v1 prices plus ex-members' prices) for Phase 9. The
+    calendar and index files are the same for both, so v1 and v2 trade on identical days.
+    """
     paths = data_cfg["paths"]
     return {
-        "clean_prices": repo_path(paths["clean_prices"]),
+        prices_key: repo_path(paths[prices_key]),
         "calendar": repo_path(paths["calendar"]),
         "clean_index": repo_path(paths["clean_index"]),
     }
 
 
-def load_market_data(data_cfg: Mapping[str, Any], period: Period) -> MarketData:
+def load_market_data(
+    data_cfg: Mapping[str, Any],
+    period: Period,
+    prices_key: str = "clean_prices",
+    symbols: Sequence[str] | None = None,
+) -> MarketData:
     """Read the cleaned Parquet files, keeping only rows from warm-up to end.
 
     The filter is applied while reading, so prices after ``period.end`` never reach memory.
-    Today's Nifty 100 members with no bar in the window (listed after ``end``) are left out:
-    they could never be picked.
+    Stocks with no bar in the window (listed after ``end``) are left out: they could never be
+    picked. ``symbols`` keeps only those stocks (Phase 9: the ex-members of the window).
     """
-    files = data_files(data_cfg)
+    files = data_files(data_cfg, prices_key)
     for path in files.values():
         if not path.exists():
             raise FileNotFoundError(f"{path} not found. Run the Phase 1 scripts first.")
     window = [("date", ">=", pd.Timestamp(period.warmup)), ("date", "<=", pd.Timestamp(period.end))]
-    prices = pd.read_parquet(files["clean_prices"], filters=window)
+    prices = pd.read_parquet(files[prices_key], filters=window)
+    if symbols is not None:
+        prices = prices[prices["symbol"].isin(set(symbols))].reset_index(drop=True)
     prices["date"] = pd.to_datetime(prices["date"])
     index_prices = pd.read_parquet(files["clean_index"], filters=window)
     calendar = [
@@ -214,12 +238,16 @@ def run_momentum_experiment(
     manifest_extra: Mapping[str, Any] | None = None,
     allow_out_of_sample: bool = False,
     benchmark_cache: BenchmarkCache | None = None,
+    universe: Membership | None = None,
 ) -> ExperimentResult:
     """Run momentum + equal-weight + Nifty 100 over ``period`` and save one run folder.
 
     ``momentum`` / ``execution`` override the config's sections (the grid and the cost check
     use this); the saved config.yaml holds the values actually used, so every run folder is
     reproducible on its own and the dashboard's "settings that differ" view is accurate.
+
+    ``universe`` (Phase 9) restricts the strategy AND the equal-weight benchmark to the
+    point-in-time index members of each signal date. None = v1, today's list.
     """
     in_sample_end = _d(cfg["in_sample_end"])
     out_of_sample = period.end > in_sample_end
@@ -235,7 +263,7 @@ def run_momentum_experiment(
     prices, calendar, symbols = market.prices, market.calendar, market.symbols
 
     # 1. The strategy.
-    strategy = CrossSectionalMomentum.from_config(m, symbols, calendar)
+    strategy = CrossSectionalMomentum.from_config(m, symbols, calendar, universe)
     portfolio, _ = run_engine(
         prices, calendar, symbols, strategy, period.start, period.end, capital, settings,
         period.warmup,
@@ -245,12 +273,13 @@ def run_momentum_experiment(
     signal_dates = [d.date() for d in rebalances.index]
 
     # 2. Equal-weight universe: same engine, same costs, same signal dates.
-    key = (tuple(signal_dates), settings, period, tuple(symbols), capital, id(market))
+    key = (tuple(signal_dates), settings, period, tuple(symbols), capital, id(market), id(universe))
     ew = benchmark_cache.get(key) if benchmark_cache is not None else None
     if ew is None:
         ew = equal_weight_benchmark(
-            prices, calendar, symbols, signal_dates, period.start, period.end, capital, settings
-        )
+            prices, calendar, symbols, signal_dates, period.start, period.end, capital, settings,
+            universe,
+        )  # fmt: skip
         if benchmark_cache is not None:
             benchmark_cache.put(key, ew)
     ew_equity = ew.equity_frame()["total"].rename("equal_weight")
@@ -287,7 +316,8 @@ def run_momentum_experiment(
     )
     ise = in_sample_end.isoformat()
     notes = [(OUT_OF_SAMPLE_NOTE if out_of_sample else IN_SAMPLE_NOTE).format(ise=ise)]
-    notes += [n.format(rf=rf) for n in COMMON_NOTES]
+    universe_note = V1_UNIVERSE_NOTE if universe is None else V2_UNIVERSE_NOTE
+    notes += [n.format(rf=rf, universe_note=universe_note) for n in COMMON_NOTES]
     if frictionless:
         notes.append("Frictionless run: no costs, no slippage, fractional shares.")
     notes += list(extra_notes)
@@ -312,6 +342,15 @@ def run_momentum_experiment(
                 "end": f"{equity.index[-1]:%Y-%m-%d}",
             },
             "universe_size": len(symbols),
+            "universe": (
+                {"kind": "v1_current_list"}
+                if universe is None
+                else {
+                    "kind": "v2_point_in_time",
+                    "name": universe.name,
+                    "coverage_start": universe.coverage_start.isoformat(),
+                }
+            ),
             "data_sha256": market.data_hashes(),
             "notes": notes,
             **(manifest_extra or {}),

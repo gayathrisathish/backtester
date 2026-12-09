@@ -23,6 +23,7 @@ import pandas as pd
 from backtester.backtest import Backtest
 from backtester.data import HistoricDataHandler
 from backtester.execution import ExecutionSettings, SimulatedExecutionHandler
+from backtester.membership import Universe
 from backtester.portfolio import Portfolio
 from backtester.strategy import EqualWeight, Strategy
 
@@ -77,14 +78,18 @@ def equal_weight_benchmark(
     end: date,
     initial_capital: float,
     settings: ExecutionSettings,
+    universe: Universe | None = None,
 ) -> Portfolio:
     """Equal-weight portfolio of every active stock, trading only on ``rebalance_dates``.
 
     Pass the strategy's own signal dates: then both sit in cash until the same first signal
     (end of January 2010 for 12-1 momentum) and rebalance on the same month-ends, so the gap
     between them is stock selection alone. No warm-up is needed: it reads no history.
+
+    With a point-in-time ``universe`` (Phase 9) it holds only that day's index members, so
+    both portfolios still choose from exactly the same stocks.
     """
-    strategy = EqualWeight(symbols, rebalance_dates=rebalance_dates)
+    strategy = EqualWeight(symbols, rebalance_dates=rebalance_dates, universe=universe)
     portfolio, _ = run_engine(
         prices, calendar, symbols, strategy, start, end, initial_capital, settings
     )

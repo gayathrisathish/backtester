@@ -25,6 +25,9 @@ All settings (dates, tickers, paths, thresholds) are in `config/data.yaml`.
 | `data/clean/*.parquet` | Cleaned prices, cleaned index, trading calendar | No |
 | `reports/data_quality.csv` | Every row dropped or flagged, and why | Yes |
 | `reports/eligible_stocks.{png,csv}` | Eligible-stock count per month-end, 2009-2018 | Yes |
+| `data/constituents/pit/` | Phase 9: point-in-time Nifty 100 membership from 2015 (source and licence in its SOURCE.md) | Yes |
+| `data/raw/prices_v2_extra.parquet`, `data/clean/prices_v2.parquet` | Phase 9: prices of past members not in today's list; v1 prices + those (docs/SURVIVORSHIP.md) | No |
+| `reports/data_quality_v2.csv` | Phase 9: cleaning report for the extra stocks | Yes |
 
 Long format (one row per date and stock) is used because it fits in one file, is easy to filter,
 and grows naturally as stocks list or delist.
@@ -73,6 +76,7 @@ plot stops at 2018-12-31 so the out-of-sample years stay unseen.
 ## Known issues to watch for
 
 - Survivorship bias: the universe is today's list (v1). Stocks that left the index are missing.
+  Phase 9 measures it with point-in-time membership (docs/SURVIVORSHIP.md).
 - Recent listings (for example LIC, Eternal/Zomato, Jio Financial, Swiggy, Hyundai India) have no
   early history, so they only become eligible 12 months after listing.
 - Demergers (such as Jio Financial from Reliance in 2023) may be handled imperfectly in Yahoo's

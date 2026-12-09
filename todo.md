@@ -61,9 +61,9 @@
 - [ ] Look at the 2020 crash and rebound specifically (momentum crash check)
 
 **Phase 9: Survivorship upgrade (v2, optional but strong)**
-- [ ] Collect NSE's historical Nifty 100 index change announcements
-- [ ] Build point-in-time membership: which stocks were in the index on each date
-- [ ] Rerun with point-in-time membership and report the v1 vs v2 gap
+- [x] Collect NSE's historical Nifty 100 index change announcements (public reconstruction from NSE press releases, 2015 onward; 3 releases checked by hand; data/constituents/pit/SOURCE.md)
+- [x] Build point-in-time membership: which stocks were in the index on each date (`membership.py`, `universe=` option in the strategy and equal-weight benchmark)
+- [ ] Rerun with point-in-time membership and report the v1 vs v2 gap. Tooling ready (docs/SURVIVORSHIP.md); tick once run on the real data, 2015-2018 and 2019-Nov 2026
 
 **Phase 10: Polish**
 - [ ] README: what the project is, architecture diagram, design decisions, results, **known limitations**

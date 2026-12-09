@@ -1,0 +1,55 @@
+{
+  "run_id": "2026-12-09_160519_oos-momentum-12-1-top10",
+  "created_at": "2026-12-09T16:05:19",
+  "series": {
+    "strategy": "Momentum 12-1, top 10",
+    "equal_weight": "Equal-weight universe",
+    "nifty100": "Nifty 100 index"
+  },
+  "git": {
+    "commit": "1a993403b660cbf0ef6774bad4713b7e991da822",
+    "uncommitted_changes": false
+  },
+  "python": "3.12.16",
+  "packages": {
+    "pandas": "3.1.2",
+    "numpy": "2.5.5"
+  },
+  "strategy": "cross_sectional_momentum",
+  "frictionless": false,
+  "out_of_sample": true,
+  "command": "scripts/run_out_of_sample.py",
+  "period": {
+    "start": "2019-01-01",
+    "end": "2026-11-30"
+  },
+  "universe_size": 100,
+  "data_sha256": {
+    "clean_prices": "8c97a0784b05d61ec4efe34a38b69d5125222e810cdbc6b34bf7805c9e181e87",
+    "calendar": "05bf654c2d00aed8f8f7c2f4fabd1c61560a4bc77fbb06231ffa192e47f5e96d",
+    "clean_index": "abce3021bbc9a6e4113d6e55badf0802c4ab85e034f3582ad76d51e4a1750e43"
+  },
+  "notes": [
+    "OUT-OF-SAMPLE run (after in_sample_end 2018-12-31), made once by scripts/run_out_of_sample.py with rules frozen beforehand; the freeze record is in this manifest.",
+    "Sharpe uses a risk-free rate of 0.0% (CLAUDE.md decision). Indian T-bills paid roughly 4-8% over this period, so this Sharpe is higher than an excess-return Sharpe would be.",
+    "Cost rates are PLACEHOLDERS until verified (docs/COSTS.md); do not present them as accurate.",
+    "Universe = today's Nifty 100 list (survivorship bias: stocks that left the index are missing). It affects the strategy and the equal-weight benchmark alike.",
+    "Nifty 100 benchmark is a price index: no dividends (handicapped by ~1-1.5% a year vs the dividend-adjusted stocks) and no costs.",
+    "Equal-weight benchmark trades through the same engine with the same costs, on the strategy's own signal dates.",
+    "Fresh ₹1,000,000 on 2019-01-01; 2018-01-01 to 2019-01-01 is lookback history only.",
+    "Attempt 1 in the out-of-sample log."
+  ],
+  "evaluation": {
+    "kind": "out_of_sample",
+    "attempt": 1
+  },
+  "freeze": {
+    "frozen_at": "2026-12-09T16:02:31",
+    "rules_sha256": "36b7dc5e92e3cfb496e008558d015afa5ef9ad465eb990f48e835aa9442508d7",
+    "code_sha256": "aed75088896961c8f603ab4f5dc2d9a2d8fe6663482068f0c8b6d022c90294ff",
+    "git": {
+      "commit": "974aeb3721366773e797348036068e86a7b9967a",
+      "uncommitted_changes": false
+    }
+  }
+}

@@ -1,0 +1,15 @@
+[
+  {
+    "started_at": "2026-12-09T16:05:18",
+    "status": "completed",
+    "rules_sha256": "36b7dc5e92e3cfb496e008558d015afa5ef9ad465eb990f48e835aa9442508d7",
+    "git": {
+      "commit": "1a993403b660cbf0ef6774bad4713b7e991da822",
+      "uncommitted_changes": false
+    },
+    "forced": false,
+    "reason": "",
+    "finished_at": "2026-12-09T16:05:19",
+    "run_id": "2026-12-09_160519_oos-momentum-12-1-top10"
+  }
+]

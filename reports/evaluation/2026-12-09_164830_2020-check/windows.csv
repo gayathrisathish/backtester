@@ -1,0 +1,5 @@
+window,strategy,equal_weight,nifty100,strategy_minus_ew,strategy_minus_nifty
+Fall: 17 Jan to 23 Mar 2020,-0.378741,-0.365217,-0.381043,-0.013524,0.002302
+Rebound: trough + 3 months (to 23 Jun 2020),0.507083,0.406646,0.381094,0.100437,0.125989
+Rebound: trough + 6 months (to 23 Sep 2020),0.613051,0.517901,0.456336,0.095149,0.156715
+Calendar year 2020,0.383841,0.303424,0.148601,0.080417,0.235240

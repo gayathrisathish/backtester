@@ -1,0 +1,22 @@
+{
+  "summary": "cost-sensitivity",
+  "git": {
+    "commit": "d78d0e7b7b093e49c0e978ffbbe1a9c0f24acfd0",
+    "uncommitted_changes": false
+  },
+  "period": {
+    "start": "2010-01-01",
+    "end": "2018-12-31"
+  },
+  "cost_sensitivity": {
+    "multipliers": [
+      1.0,
+      2.0
+    ],
+    "scale_slippage": true
+  },
+  "runs": [
+    "2026-12-09_170220_costs-x1-momentum-12-1-top10",
+    "2026-12-09_170221_costs-x2-momentum-12-1-top10"
+  ]
+}

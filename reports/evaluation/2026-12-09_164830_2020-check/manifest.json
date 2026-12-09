@@ -1,0 +1,23 @@
+{
+  "summary": "2020-check",
+  "git": {
+    "commit": "d78d0e7b7b093e49c0e978ffbbe1a9c0f24acfd0",
+    "uncommitted_changes": false
+  },
+  "run": "2026-12-09_160519_oos-momentum-12-1-top10",
+  "analysis": {
+    "year": 2020,
+    "crash_search_start": "2020-01-01",
+    "crash_search_end": "2020-06-30",
+    "rebound_months": [
+      3,
+      6
+    ]
+  },
+  "peak": "2020-01-17",
+  "trough": "2020-03-23",
+  "rebound_ends": {
+    "3": "2020-06-23",
+    "6": "2020-09-23"
+  }
+}

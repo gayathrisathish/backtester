@@ -1,0 +1,38 @@
+{
+  "summary": "robustness-grid",
+  "git": {
+    "commit": "974aeb3721366773e797348036068e86a7b9967a",
+    "uncommitted_changes": false
+  },
+  "period": {
+    "start": "2010-01-01",
+    "end": "2018-12-31"
+  },
+  "grid": {
+    "lookback_months": [
+      6,
+      9,
+      12
+    ],
+    "top_n": [
+      5,
+      10,
+      20
+    ]
+  },
+  "frozen_setting": [
+    12,
+    10
+  ],
+  "runs": [
+    "2026-12-09_155557_grid-momentum-6-1-top5",
+    "2026-12-09_155557_grid-momentum-6-1-top10",
+    "2026-12-09_155558_grid-momentum-6-1-top20",
+    "2026-12-09_155559_grid-momentum-9-1-top5",
+    "2026-12-09_155600_grid-momentum-9-1-top10",
+    "2026-12-09_155601_grid-momentum-9-1-top20",
+    "2026-12-09_155602_grid-momentum-12-1-top5",
+    "2026-12-09_155602_grid-momentum-12-1-top10",
+    "2026-12-09_155603_grid-momentum-12-1-top20"
+  ]
+}

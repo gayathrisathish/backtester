@@ -1,0 +1,94 @@
+backtest:
+  data_config: config/data.yaml
+  initial_capital: 1000000
+  start: '2010-01-01'
+  end: '2018-12-31'
+  in_sample_end: '2018-12-31'
+  warmup_start: '2009-01-01'
+  buy_and_hold:
+    symbol: RELIANCE
+  output:
+    plot: reports/buy_and_hold_{symbol}.png
+  execution:
+    slippage_bps: 20.0
+    whole_shares: true
+    costs:
+      brokerage_rate: 0.002
+      brokerage_max: 40.0
+      stt_rate: 0.002
+      exchange_rate: 6.14e-05
+      sebi_rate: 2.0e-06
+      stamp_duty_rate: 0.0003
+      gst_rate: 0.18
+      dp_charge_per_sell: 30.68
+  momentum:
+    lookback_months: 12
+    skip_months: 1
+    top_n: 10
+    max_missing_days: 5
+  reporting:
+    runs_dir: runs
+    risk_free_rate: 0.0
+    periods_per_year: 252
+  robustness_grid:
+    lookback_months:
+    - 6
+    - 9
+    - 12
+    top_n:
+    - 5
+    - 10
+    - 20
+  cost_sensitivity:
+    multipliers:
+    - 1.0
+    - 2.0
+    scale_slippage: true
+  out_of_sample:
+    warmup_start: '2018-01-01'
+    start: '2019-01-01'
+    end: '2026-11-30'
+  evaluation:
+    reports_dir: reports/evaluation
+    freeze_file: evaluation/frozen_rules.json
+    oos_log: evaluation/oos_log.json
+  analysis_2020:
+    year: 2020
+    crash_search_start: '2020-01-01'
+    crash_search_end: '2020-06-30'
+    rebound_months:
+    - 3
+    - 6
+data:
+  universe:
+    constituents_url: https://niftyindices.com/IndexConstituent/ind_nifty100list.csv
+    constituents_csv: data/constituents/nifty100_current.csv
+    yahoo_suffix: .NS
+  benchmark:
+    index_ticker: ^CNX100
+  download:
+    start: '2008-01-01'
+    end: '2026-11-30'
+    auto_adjust: true
+    batch_size: 20
+    pause_seconds: 2
+  paths:
+    raw_prices: data/raw/prices.parquet
+    raw_index: data/raw/index_nifty100.parquet
+    download_meta: data/raw/download_meta.json
+    clean_prices: data/clean/prices.parquet
+    clean_index: data/clean/index_nifty100.parquet
+    calendar: data/clean/calendar.parquet
+    quality_report: reports/data_quality.csv
+    eligibility_plot: reports/eligible_stocks.png
+    eligibility_csv: reports/eligible_stocks.csv
+  cleaning:
+    calendar_min_fraction: 0.5
+    jump_threshold: 0.4
+    spike_threshold: 0.25
+  eligibility:
+    lookback_months: 12
+    max_missing_days: 5
+    plot_start: '2009-01-01'
+    plot_end: '2018-12-31'
+    min_eligible_target: 40

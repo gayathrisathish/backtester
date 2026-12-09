@@ -1,0 +1,45 @@
+{
+  "run_id": "2026-12-09_170220_costs-x1-momentum-12-1-top10",
+  "created_at": "2026-12-09T17:02:20",
+  "series": {
+    "strategy": "Momentum 12-1, top 10",
+    "equal_weight": "Equal-weight universe",
+    "nifty100": "Nifty 100 index"
+  },
+  "git": {
+    "commit": "d78d0e7b7b093e49c0e978ffbbe1a9c0f24acfd0",
+    "uncommitted_changes": false
+  },
+  "python": "3.12.16",
+  "packages": {
+    "pandas": "3.1.2",
+    "numpy": "2.5.5"
+  },
+  "strategy": "cross_sectional_momentum",
+  "frictionless": false,
+  "out_of_sample": false,
+  "command": "scripts/run_cost_sensitivity.py",
+  "period": {
+    "start": "2010-01-04",
+    "end": "2018-12-31"
+  },
+  "universe_size": 88,
+  "data_sha256": {
+    "clean_prices": "8c97a0784b05d61ec4efe34a38b69d5125222e810cdbc6b34bf7805c9e181e87",
+    "calendar": "05bf654c2d00aed8f8f7c2f4fabd1c61560a4bc77fbb06231ffa192e47f5e96d",
+    "clean_index": "abce3021bbc9a6e4113d6e55badf0802c4ab85e034f3582ad76d51e4a1750e43"
+  },
+  "notes": [
+    "In-sample run: it ends on or before in_sample_end (2018-12-31). The out-of-sample period has not been run.",
+    "Sharpe uses a risk-free rate of 0.0% (CLAUDE.md decision). Indian T-bills paid roughly 4-8% over this period, so this Sharpe is higher than an excess-return Sharpe would be.",
+    "Cost rates are PLACEHOLDERS until verified (docs/COSTS.md); do not present them as accurate.",
+    "Universe = today's Nifty 100 list (survivorship bias: stocks that left the index are missing). It affects the strategy and the equal-weight benchmark alike.",
+    "Nifty 100 benchmark is a price index: no dividends (handicapped by ~1-1.5% a year vs the dividend-adjusted stocks) and no costs.",
+    "Equal-weight benchmark trades through the same engine with the same costs, on the strategy's own signal dates.",
+    "Cost sensitivity run: every fee x1, slippage x1 (GST rate unchanged; GST paid scales with the fees)."
+  ],
+  "evaluation": {
+    "kind": "cost_sensitivity",
+    "multiplier": 1.0
+  }
+}

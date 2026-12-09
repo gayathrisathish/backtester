@@ -52,5 +52,8 @@ momentum:
   # and today. Same value as the Phase 1 eligibility plot (config/data.yaml), confirmed by you.
   max_missing_days: 5
 
-momentum_output:
-  rebalances_csv: reports/momentum_rebalances.csv   # picks, turnover and costs per month-end
+# Phase 7: metrics, benchmarks and saved runs (docs/REPORTING.md).
+reporting:
+  runs_dir: runs            # each run gets its own folder here: config + results together
+  risk_free_rate: 0.0       # for Sharpe; 0% decided in CLAUDE.md (flatters Sharpe; stated in output)
+  periods_per_year: 252     # trading days used to annualise daily volatility and Sharpe

@@ -60,3 +60,15 @@ def test_equal_weight_rejects_bad_settings():
         EqualWeight([])
     with pytest.raises(ValueError):
         EqualWeight(["AAA"], rebalance_every=0)
+    with pytest.raises(ValueError):
+        EqualWeight(["AAA"], rebalance_every=2, rebalance_dates=[TOY_DAYS[1]])
+
+
+def test_equal_weight_rebalances_on_given_dates():
+    # Phase 7 benchmark: only on the listed dates (the momentum signal dates), not on day one.
+    data = toy_handler([*toy_bars("AAA"), *toy_bars("NEW", TOY_DAYS[2:])], ("AAA", "NEW"))
+    strategy = EqualWeight(["AAA", "NEW"], rebalance_dates=[TOY_DAYS[1], TOY_DAYS[3]])
+    signals = run_strategy(strategy, data)
+    assert [s.date for s in signals] == [TOY_DAYS[1], TOY_DAYS[3]]
+    assert dict(signals[0].weights) == {"AAA": 1.0}
+    assert dict(signals[1].weights) == {"AAA": 0.5, "NEW": 0.5}

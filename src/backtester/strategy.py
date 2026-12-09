@@ -54,22 +54,37 @@ class EqualWeight(Strategy):
     "Active" means listed (has traded at least once up to today) and its data has not ended.
     A stock with a one-off gap today still counts; its order just waits for its next bar.
 
-    It rebalances on the first trading day and then every ``rebalance_every`` trading days.
-    With ``rebalance_every=None`` it buys once and holds (an equal-weight buy-and-hold).
-    (The momentum strategy below rebalances on month-ends from the trading calendar instead.)
+    It rebalances on the first trading day and then every ``rebalance_every`` trading days;
+    with ``rebalance_every=None`` it buys once and holds (an equal-weight buy-and-hold).
+
+    Alternatively (Phase 7 benchmark) it trades ONLY on the dates in ``rebalance_dates``, not
+    on the first day: given the momentum strategy's signal dates, both portfolios are in cash
+    until the same first signal and then rebalance on the same month-ends, so the only
+    difference between them is which stocks are held.
     """
 
-    def __init__(self, symbols: Sequence[str], rebalance_every: int | None = None) -> None:
+    def __init__(
+        self,
+        symbols: Sequence[str],
+        rebalance_every: int | None = None,
+        rebalance_dates: Iterable[date] | None = None,
+    ) -> None:
         if not symbols:
             raise ValueError("at least one symbol is required")
         if rebalance_every is not None and rebalance_every < 1:
             raise ValueError(f"rebalance_every must be at least 1, got {rebalance_every}")
+        if rebalance_every is not None and rebalance_dates is not None:
+            raise ValueError("give rebalance_every or rebalance_dates, not both")
         self.symbols = tuple(symbols)
         self.rebalance_every = rebalance_every
+        self.rebalance_dates = None if rebalance_dates is None else frozenset(rebalance_dates)
         self._days_since: int | None = None  # trading days since the last rebalance
 
     def on_market(self, event: MarketEvent, data: DataHandler) -> list[SignalEvent]:
-        if self._days_since is not None:
+        if self.rebalance_dates is not None:
+            if event.date not in self.rebalance_dates:
+                return []
+        elif self._days_since is not None:
             self._days_since += 1
             if self.rebalance_every is None or self._days_since < self.rebalance_every:
                 return []

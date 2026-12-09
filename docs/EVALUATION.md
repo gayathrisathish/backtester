@@ -107,6 +107,6 @@ commit time shows the rules were fixed before any out-of-sample number existed.
 
 ## Caveats to state with any result
 
-Survivorship bias (today's Nifty 100 list; Phase 9 measures it), placeholder cost rates,
+Survivorship bias (today's Nifty 100 list; Phase 9 measures it, docs/SURVIVORSHIP.md), placeholder cost rates,
 Sharpe at 0% risk-free, Nifty 100 as a price index (no dividends), daily bars and market
 orders only.

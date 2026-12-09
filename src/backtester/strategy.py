@@ -16,6 +16,7 @@ from typing import Any
 
 from backtester.data import DataHandler
 from backtester.events import MarketEvent, SignalEvent
+from backtester.membership import Universe
 
 
 class Strategy(ABC):
@@ -61,6 +62,10 @@ class EqualWeight(Strategy):
     on the first day: given the momentum strategy's signal dates, both portfolios are in cash
     until the same first signal and then rebalance on the same month-ends, so the only
     difference between them is which stocks are held.
+
+    With a point-in-time ``universe`` (Phase 9), only stocks that are index members on the
+    rebalance day count, so the portfolio is "every Nifty 100 member of that day at 1/N". A
+    stock that leaves the index is sold at the next rebalance, like any other dropped stock.
     """
 
     def __init__(
@@ -68,6 +73,7 @@ class EqualWeight(Strategy):
         symbols: Sequence[str],
         rebalance_every: int | None = None,
         rebalance_dates: Iterable[date] | None = None,
+        universe: Universe | None = None,
     ) -> None:
         if not symbols:
             raise ValueError("at least one symbol is required")
@@ -78,6 +84,7 @@ class EqualWeight(Strategy):
         self.symbols = tuple(symbols)
         self.rebalance_every = rebalance_every
         self.rebalance_dates = None if rebalance_dates is None else frozenset(rebalance_dates)
+        self.universe = universe
         self._days_since: int | None = None  # trading days since the last rebalance
 
     def on_market(self, event: MarketEvent, data: DataHandler) -> list[SignalEvent]:
@@ -88,7 +95,12 @@ class EqualWeight(Strategy):
             self._days_since += 1
             if self.rebalance_every is None or self._days_since < self.rebalance_every:
                 return []
-        active = [s for s in self.symbols if data.is_active(s)]
+        active = [
+            s
+            for s in self.symbols
+            if data.is_active(s)
+            and (self.universe is None or self.universe.is_member(s, event.date))
+        ]
         if not active:
             return []  # nothing has listed yet: try again tomorrow
         self._days_since = 0
@@ -141,6 +153,13 @@ class CrossSectionalMomentum(Strategy):
     missing days. That is fair: NSE publishes its holiday list in advance. The one small
     stretch is an unscheduled closure, which the calendar built from data would "know" about.
 
+    Point-in-time universe (Phase 9, optional): with a ``universe``, a stock is only eligible
+    if it is an index member ON THE SIGNAL DATE (step 2 gets one more condition). Its price
+    history before it joined the index is still used for the momentum: that history was public
+    at the time; only membership is "as of today". A held stock that leaves the index mid-month
+    is kept until the next month-end, when it is no longer eligible and is sold. Without a
+    universe (v1) every symbol given is a candidate, which is today's list.
+
     Rankings are kept in ``scores`` ({signal date: {symbol: momentum}}, eligible stocks only)
     so every pick can be inspected and checked against pandas in the tests.
     """
@@ -153,6 +172,7 @@ class CrossSectionalMomentum(Strategy):
         skip_months: int = 1,
         top_n: int = 10,
         max_missing_days: int = 0,
+        universe: Universe | None = None,
     ) -> None:
         if not symbols:
             raise ValueError("at least one symbol is required")
@@ -171,6 +191,7 @@ class CrossSectionalMomentum(Strategy):
         self.skip_months = skip_months
         self.top_n = top_n
         self.max_missing_days = max_missing_days
+        self.universe = universe
 
         days = sorted(set(calendar))
         self._day_pos = {d: i for i, d in enumerate(days)}  # trading-day number, for counting
@@ -180,7 +201,11 @@ class CrossSectionalMomentum(Strategy):
 
     @classmethod
     def from_config(
-        cls, settings: Mapping[str, Any], symbols: Sequence[str], calendar: Iterable[date]
+        cls,
+        settings: Mapping[str, Any],
+        symbols: Sequence[str],
+        calendar: Iterable[date],
+        universe: Universe | None = None,
     ) -> CrossSectionalMomentum:
         """Build from the ``momentum`` section of config/backtest.yaml."""
         return cls(
@@ -190,6 +215,7 @@ class CrossSectionalMomentum(Strategy):
             skip_months=int(settings["skip_months"]),
             top_n=int(settings["top_n"]),
             max_missing_days=int(settings["max_missing_days"]),
+            universe=universe,
         )
 
     @property
@@ -218,6 +244,8 @@ class CrossSectionalMomentum(Strategy):
 
         scores: dict[str, float] = {}
         for symbol in self.symbols:
+            if self.universe is not None and not self.universe.is_member(symbol, today):
+                continue  # not in the index on the signal date (v2 point-in-time universe)
             if not data.has_bar_today(symbol):
                 continue  # not trading now (gap, not listed yet, or data has ended)
             # A stock with every bar returns exactly the window; one with k missing days

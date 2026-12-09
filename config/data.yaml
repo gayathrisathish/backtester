@@ -6,6 +6,9 @@ universe:
   constituents_url: https://niftyindices.com/IndexConstituent/ind_nifty100list.csv
   constituents_csv: data/constituents/nifty100_current.csv
   yahoo_suffix: .NS            # NSE tickers on Yahoo Finance, e.g. RELIANCE -> RELIANCE.NS
+  # Phase 9 (v2): point-in-time Nifty 100 membership spells, from 2015-01-01. Source, licence
+  # and method: data/constituents/pit/SOURCE.md.
+  pit_membership_csv: data/constituents/pit/nifty100_intervals.csv
 
 benchmark:
   index_ticker: ^CNX100        # Nifty 100 index on Yahoo Finance
@@ -27,6 +30,12 @@ paths:
   quality_report: reports/data_quality.csv
   eligibility_plot: reports/eligible_stocks.png
   eligibility_csv: reports/eligible_stocks.csv
+  # Phase 9 (v2). Separate files, so the v1 files (and their fingerprints in the freeze record)
+  # never change. clean_prices_v2 = the v1 clean prices + the cleaned ex-members' prices.
+  raw_prices_v2_extra: data/raw/prices_v2_extra.parquet
+  download_meta_v2: data/raw/download_meta_v2.json
+  clean_prices_v2: data/clean/prices_v2.parquet
+  quality_report_v2: reports/data_quality_v2.csv
 
 cleaning:
   # A date counts as an NSE trading day if at least this share of the stocks listed at the

@@ -97,3 +97,20 @@ analysis_2020:
   crash_search_start: "2020-01-01"
   crash_search_end: "2020-06-30"
   rebound_months: [3, 6]        # strategy vs benchmarks this many months after the trough
+
+# ----- Phase 9: survivorship bias (docs/SURVIVORSHIP.md) -----------------------------------------
+# The SAME frozen rules (momentum, execution, capital) run on two universes: v1 = today's
+# Nifty 100 list, v2 = point-in-time membership. The gap between them is the measured
+# survivorship bias. Nothing here changes the strategy. Point-in-time data starts 2015-01-01,
+# so the comparison cannot cover 2010-2014.
+survivorship:
+  reports_dir: reports/survivorship
+  # In-sample window: 2014 is lookback history only; first signal end of January 2015.
+  in_sample:
+    warmup_start: "2014-01-01"
+    start: "2015-01-01"
+    end: "2018-12-31"
+  # Out-of-sample window = the `out_of_sample` section above (same dates as the one-time run).
+  # v1 there is the saved one-time run, NOT re-run; only v2 runs, once, logged here
+  # (your decision, 2026-12-09).
+  oos_log: evaluation/survivorship_oos_log.json

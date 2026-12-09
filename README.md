@@ -1,5 +1,7 @@
 # Event-driven backtester for NSE equities
 
+[![tests](https://github.com/gayathrisathish/backtester/actions/workflows/tests.yml/badge.svg)](https://github.com/gayathrisathish/backtester/actions/workflows/tests.yml)
+
 An event-driven backtesting engine in Python, demonstrated with a long-only cross-sectional
 momentum strategy on Nifty 100 stocks, 2010 to November 2026.
 
@@ -90,8 +92,11 @@ a live system would receive data.
 
 ## How the engine is proven correct
 
-The strategy results are only worth as much as these tests. There are 371 tests in total.
-The ones that need the real price data are skipped on a fresh clone (45 of them). Each
+The strategy results are only worth as much as these tests. There are 375 tests in total.
+The ones that need the real price data are skipped on a fresh clone (45 of them). GitHub
+Actions runs the linter and all the tests on every push and pull request to `main`
+([`.github/workflows/tests.yml`](.github/workflows/tests.yml)); the price data is not in the
+repository, so those 45 skip there too and the other 330 must pass. Each
 correctness test runs twice: frictionless, and with costs, slippage and whole shares.
 
 | Test | What it proves |

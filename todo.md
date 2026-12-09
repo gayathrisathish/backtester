@@ -1,17 +1,17 @@
 
 **Phase 0: Setup**
-- [ ] Install a native arm64 Python (via `uv`) and create the project with a venv
+- [x] Install a native arm64 Python (via `uv`) and create the project with a venv
 - [x] Set up the folder structure: `data/`, `engine/`, `strategies/`, `tests/`, `notebooks/`, `reports/`
 - [x] Start a git repo and push it to GitHub from day one
 - [x] Add the basics: pandas, numpy, pyarrow, yfinance, matplotlib, pytest
 
 **Phase 1: Data**
-- [ ] Get the current Nifty 100 constituent list (CSV from NSE / niftyindices) — script ready, run `scripts/download_data.py`
+- [x] Get the current Nifty 100 constituent list (CSV from NSE / niftyindices). Downloaded on the Mac; `data/constituents/nifty100_current.csv` still needs committing
 - [x] Write a download script: daily OHLCV for all 100 tickers plus the Nifty 100 index, from 2008 to Nov 2026
 - [x] Save everything to Parquet, and never re-download inside the backtest
 - [x] Clean the data: check for missing days, zero or negative prices, and suspicious jumps; decide on adjusted vs raw prices
 - [x] Build an NSE trading calendar from the data
-- [ ] Plot eligible stocks over time to confirm the 2010 start makes sense — script ready, run `scripts/plot_eligibility.py`
+- [x] Plot eligible stocks over time to confirm the 2010 start makes sense (`reports/eligible_stocks.png`: 74 eligible in 2010, 85 by end 2018)
 
 **Phase 2: Engine core (single stock, no costs)**
 - [x] Event dataclasses: `MarketEvent`, `SignalEvent`, `OrderEvent`, `FillEvent`
@@ -53,19 +53,19 @@
 - [x] Dashboard to browse and compare saved runs (docs/DASHBOARD.md)
 
 **Phase 8: Honest evaluation**
-- [x] Tooling: grid, cost sensitivity, freeze + one-time out-of-sample guard, 2020 check (docs/EVALUATION.md). The items below get ticked once run on the real data.
-- [ ] Develop and debug on 2010–2018 only
-- [ ] Freeze the rules, then run 2019–Nov 2026 once
-- [ ] Robustness grid: lookback of 6, 9 or 12 months × top 5, 10 or 20
-- [ ] Cost sensitivity: rerun with costs doubled
-- [ ] Look at the 2020 crash and rebound specifically (momentum crash check)
+- [x] Tooling: grid, cost sensitivity, freeze + one-time out-of-sample guard, 2020 check (docs/EVALUATION.md)
+- [x] Develop and debug on 2010–2018 only
+- [x] Freeze the rules, then run 2019–Nov 2026 once (`evaluation/frozen_rules.json`, `evaluation/oos_log.json`)
+- [x] Robustness grid: lookback of 6, 9 or 12 months × top 5, 10 or 20
+- [x] Cost sensitivity: rerun with costs doubled
+- [x] Look at the 2020 crash and rebound specifically (momentum crash check)
 
 **Phase 9: Survivorship upgrade (v2, optional but strong)**
 - [x] Collect NSE's historical Nifty 100 index change announcements (public reconstruction from NSE press releases, 2015 onward; 3 releases checked by hand; data/constituents/pit/SOURCE.md)
 - [x] Build point-in-time membership: which stocks were in the index on each date (`membership.py`, `universe=` option in the strategy and equal-weight benchmark)
-- [ ] Rerun with point-in-time membership and report the v1 vs v2 gap. Tooling ready (docs/SURVIVORSHIP.md); tick once run on the real data, 2015-2018 and 2019-Nov 2026
+- [x] Rerun with point-in-time membership and report the v1 vs v2 gap, 2015-2018 and 2019-Nov 2026 (`reports/survivorship/`, docs/SURVIVORSHIP.md)
 
 **Phase 10: Polish**
-- [ ] README: what the project is, architecture diagram, design decisions, results, **known limitations**
-- [ ] Clean up the code, add type hints and docstrings, make sure the tests pass
-- [ ] A short write-up or blog post of the findings (good for your resume and LinkedIn)
+- [x] README: what the project is, architecture diagram, design decisions, results, **known limitations**
+- [x] Clean up the code, add type hints and docstrings, make sure the tests pass
+- [x] A short write-up or blog post of the findings (docs/WRITEUP.md)

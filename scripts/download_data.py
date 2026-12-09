@@ -27,6 +27,7 @@ from backtester.prep.store import save_prices
 
 
 def main() -> int:
+    """Parse the command line, run, and return the exit code (0 = success)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", default="config/data.yaml")
     parser.add_argument("--force", action="store_true", help="overwrite existing raw data")

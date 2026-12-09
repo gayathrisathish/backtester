@@ -61,6 +61,7 @@ class RunInfo:
 
     @property
     def short_commit(self) -> str:
+        """First 7 characters of the git commit the run was made from."""
         return (self.commit or "unknown")[:7]
 
     def display_name(self) -> str:
@@ -87,6 +88,7 @@ class Run:
 
     @property
     def series(self) -> list[str]:
+        """Names of the equity series saved in the run (strategy and benchmarks)."""
         return list(self.equity.columns)
 
     @property

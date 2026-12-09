@@ -167,6 +167,7 @@ def plot_costs(table: pd.DataFrame, title: str, path: Path) -> Path:
 
 
 def pct(x: float | None, signed: bool = False) -> str:
+    """Format a fraction as a percentage for report tables; '-' for missing values."""
     if x is None or not np.isfinite(x):
         return "-"
     return f"{x:+.1%}" if signed else f"{x:.1%}"
@@ -208,4 +209,5 @@ def save_summary(
 
 
 def run_ids(results: Sequence[ExperimentResult]) -> list[str]:
+    """Run-folder names of the given experiment results, for summaries and manifests."""
     return [r.run_dir.name for r in results]

@@ -28,6 +28,7 @@ from backtester.strategy import BuyAndHold
 
 
 def main() -> int:
+    """Parse the command line, run, and return the exit code (0 = success)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", default="config/backtest.yaml")
     parser.add_argument("--symbol", help="override buy_and_hold.symbol from the config")

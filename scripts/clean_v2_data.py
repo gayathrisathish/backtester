@@ -28,6 +28,7 @@ from backtester.reporting import file_sha256
 
 
 def main() -> int:
+    """Parse the command line, run, and return the exit code (0 = success)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", default="config/data.yaml")
     args = parser.parse_args()

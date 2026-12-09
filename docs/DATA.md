@@ -18,7 +18,7 @@ All settings (dates, tickers, paths, thresholds) are in `config/data.yaml`.
 
 | File | What it is | In git? |
 |---|---|---|
-| `data/constituents/nifty100_current.csv` | Official current Nifty 100 list from niftyindices.com, saved unchanged | Yes (defines the v1 universe) |
+| `data/constituents/nifty100_current.csv` | Official current Nifty 100 list from niftyindices.com, saved unchanged | Should be (defines the v1 universe); not committed yet |
 | `data/raw/prices.parquet` | Stock bars exactly as downloaded, long format: date, symbol, open, high, low, close, volume | No |
 | `data/raw/index_nifty100.parquet` | Nifty 100 index bars (`^CNX100`) | No |
 | `data/raw/download_meta.json` | When the snapshot was taken, library versions, tickers that failed | No |

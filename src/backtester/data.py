@@ -215,13 +215,16 @@ class HistoricDataHandler(DataHandler):
 
     @property
     def symbols(self) -> tuple[str, ...]:
+        """All symbols this handler streams, in load order."""
         return self._symbols
 
     @property
     def current_date(self) -> date | None:
+        """The simulated date of the latest bar released, or None before the first one."""
         return self._current_date
 
     def update_bars(self) -> MarketEvent | None:
+        """Release the next trading day's bars; return its MarketEvent, or None at the end."""
         if self._day_index >= len(self._calendar):
             return None
         today = self._calendar[self._day_index]
@@ -235,6 +238,7 @@ class HistoricDataHandler(DataHandler):
         return MarketEvent(today)
 
     def get_latest_bars(self, symbol: str, n: int = 1) -> list[Bar]:
+        """Return the last ``n`` bars of ``symbol`` up to the current simulated date."""
         if symbol not in self._bars:
             raise KeyError(f"unknown symbol {symbol!r}")
         if n < 1:
@@ -244,6 +248,7 @@ class HistoricDataHandler(DataHandler):
         return self._bars[symbol][max(0, released - n) : released]
 
     def has_ended(self, symbol: str) -> bool:
+        """True once every bar of ``symbol`` is released and today is past its last one."""
         if symbol not in self._bars:
             raise KeyError(f"unknown symbol {symbol!r}")
         series = self._bars[symbol]

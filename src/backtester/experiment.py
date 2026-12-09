@@ -123,6 +123,7 @@ class MarketData:
     files: dict[str, Path]
 
     def data_hashes(self) -> dict[str, str]:
+        """SHA-256 of every input data file, so a saved run records exactly what it read."""
         return {k: file_sha256(p) for k, p in self.files.items()}
 
 
@@ -217,9 +218,11 @@ class BenchmarkCache:
     entries: dict[tuple, Portfolio] = field(default_factory=dict)
 
     def get(self, key: tuple) -> Portfolio | None:
+        """Return the cached benchmark portfolio for ``key``, if one was already run."""
         return self.entries.get(key)
 
     def put(self, key: tuple, portfolio: Portfolio) -> None:
+        """Store a finished benchmark portfolio under ``key``."""
         self.entries[key] = portfolio
 
 

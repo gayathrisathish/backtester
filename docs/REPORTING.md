@@ -69,5 +69,5 @@ To reproduce a run: check out the `git.commit` in its manifest, make sure the da
 the same hashes, and run the `command` with that `config.yaml`. If `uncommitted_changes` is
 true, the code that produced it is not exactly any commit; commit first for runs you keep.
 
-A future dashboard only needs: list `runs/*/manifest.json`, then read `metrics.json`,
+The dashboard (docs/DASHBOARD.md) reads these folders. It only needs: list `runs/*/manifest.json`, then read `metrics.json`,
 `equity.csv`, `drawdown.csv` and `monthly_returns.csv` of the chosen run.

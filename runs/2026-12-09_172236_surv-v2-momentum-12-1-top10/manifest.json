@@ -1,0 +1,61 @@
+{
+  "run_id": "2026-12-09_172236_surv-v2-momentum-12-1-top10",
+  "created_at": "2026-12-09T17:22:36",
+  "series": {
+    "strategy": "Momentum 12-1, top 10",
+    "equal_weight": "Equal-weight universe",
+    "nifty100": "Nifty 100 index"
+  },
+  "git": {
+    "commit": "694bc963516d071db71df559ed8148e083abbbd4",
+    "uncommitted_changes": false
+  },
+  "python": "3.12.16",
+  "packages": {
+    "pandas": "3.1.2",
+    "numpy": "2.5.5"
+  },
+  "strategy": "cross_sectional_momentum",
+  "frictionless": false,
+  "out_of_sample": true,
+  "command": "scripts/run_survivorship.py --window out-of-sample",
+  "period": {
+    "start": "2019-01-01",
+    "end": "2026-11-30"
+  },
+  "universe_size": 163,
+  "universe": {
+    "kind": "v2_point_in_time",
+    "name": "NIFTY100",
+    "coverage_start": "2015-01-01"
+  },
+  "data_sha256": {
+    "clean_prices_v2": "f8a569be122dc0ea9fa6a12a941ab370ec79fb670c908091a5cd89c4eb5b8df3",
+    "calendar": "05bf654c2d00aed8f8f7c2f4fabd1c61560a4bc77fbb06231ffa192e47f5e96d",
+    "clean_index": "abce3021bbc9a6e4113d6e55badf0802c4ab85e034f3582ad76d51e4a1750e43"
+  },
+  "notes": [
+    "OUT-OF-SAMPLE run (after in_sample_end 2018-12-31), made once by scripts/run_out_of_sample.py with rules frozen beforehand; the freeze record is in this manifest.",
+    "Sharpe uses a risk-free rate of 0.0% (CLAUDE.md decision). Indian T-bills paid roughly 4-8% over this period, so this Sharpe is higher than an excess-return Sharpe would be.",
+    "Cost rates are PLACEHOLDERS until verified (docs/COSTS.md); do not present them as accurate.",
+    "Universe = point-in-time Nifty 100 membership (v2, Phase 9): on each signal date only that day's index members can be picked, by the strategy and the equal-weight benchmark alike. Ex-members with no Yahoo price data cannot be picked, so a little survivorship bias remains; docs/SURVIVORSHIP.md reports that coverage.",
+    "Nifty 100 benchmark is a price index: no dividends (handicapped by ~1-1.5% a year vs the dividend-adjusted stocks) and no costs.",
+    "Equal-weight benchmark trades through the same engine with the same costs, on the strategy's own signal dates.",
+    "Phase 9: v2 (point-in-time) counterpart of the one-time out-of-sample run 2026-12-09_160519_oos-momentum-12-1-top10, same frozen rules. A bias measurement, not a re-run of the rules.",
+    "Attempt 1 in evaluation/survivorship_oos_log.json."
+  ],
+  "evaluation": {
+    "kind": "survivorship",
+    "universe": "v2",
+    "attempt": 1
+  },
+  "freeze": {
+    "frozen_at": "2026-12-09T16:02:31",
+    "rules_sha256": "36b7dc5e92e3cfb496e008558d015afa5ef9ad465eb990f48e835aa9442508d7",
+    "git": {
+      "commit": "974aeb3721366773e797348036068e86a7b9967a",
+      "uncommitted_changes": false
+    }
+  },
+  "v1_run": "2026-12-09_160519_oos-momentum-12-1-top10"
+}

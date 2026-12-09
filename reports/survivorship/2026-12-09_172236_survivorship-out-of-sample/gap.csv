@@ -1,0 +1,22 @@
+series,metric,v1,v2,v1_minus_v2
+Momentum,CAGR,0.335454,0.080764,0.254691
+Momentum,Volatility (ann.),0.250215,0.242277,0.007938
+Momentum,Sharpe,1.307340,0.450283,0.857057
+Momentum,Max drawdown,-0.402413,-0.431502,0.029089
+Momentum,Turnover / year,3.502986,3.723063,-0.220077
+Momentum,Costs / year,0.015006,0.017777,-0.002772
+Momentum,End value (₹),9863384.155340,1848805.202036,8014578.953304
+Equal weight,CAGR,0.260479,0.148857,0.111623
+Equal weight,Volatility (ann.),0.176968,0.168558,0.008410
+Equal weight,Sharpe,1.425391,0.925717,0.499674
+Equal weight,Max drawdown,-0.366022,-0.362526,-0.003496
+Equal weight,Turnover / year,0.322492,0.350749,-0.028258
+Equal weight,Costs / year,0.003092,0.003944,-0.000852
+Equal weight,End value (₹),6244211.858124,2998104.173321,3246107.684803
+Nifty 100 index,CAGR,0.118328,0.118328,0.000000
+Nifty 100 index,Volatility (ann.),0.172164,0.172164,0.000000
+Nifty 100 index,Sharpe,0.750165,0.750165,0.000000
+Nifty 100 index,Max drawdown,-0.381043,-0.381043,0.000000
+Nifty 100 index,Turnover / year,,,
+Nifty 100 index,Costs / year,,,
+Nifty 100 index,End value (₹),2422700.173286,2422700.173286,0.000000

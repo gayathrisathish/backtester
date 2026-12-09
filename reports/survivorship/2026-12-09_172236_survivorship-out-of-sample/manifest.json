@@ -1,0 +1,16 @@
+{
+  "summary": "survivorship-out-of-sample",
+  "git": {
+    "commit": "694bc963516d071db71df559ed8148e083abbbd4",
+    "uncommitted_changes": false
+  },
+  "window": "out-of-sample",
+  "period": {
+    "start": "2019-01-01",
+    "end": "2026-11-30"
+  },
+  "v1_run": "2026-12-09_160519_oos-momentum-12-1-top10",
+  "v2_run": "2026-12-09_172236_surv-v2-momentum-12-1-top10",
+  "membership_file": "NIFTY100",
+  "membership_coverage_start": "2015-01-01"
+}

@@ -1,0 +1,50 @@
+{
+  "run_id": "2026-12-09_172207_surv-v2-momentum-12-1-top10",
+  "created_at": "2026-12-09T17:22:07",
+  "series": {
+    "strategy": "Momentum 12-1, top 10",
+    "equal_weight": "Equal-weight universe",
+    "nifty100": "Nifty 100 index"
+  },
+  "git": {
+    "commit": "694bc963516d071db71df559ed8148e083abbbd4",
+    "uncommitted_changes": false
+  },
+  "python": "3.12.16",
+  "packages": {
+    "pandas": "3.1.2",
+    "numpy": "2.5.5"
+  },
+  "strategy": "cross_sectional_momentum",
+  "frictionless": false,
+  "out_of_sample": false,
+  "command": "scripts/run_survivorship.py --window in-sample",
+  "period": {
+    "start": "2015-01-01",
+    "end": "2018-12-31"
+  },
+  "universe_size": 128,
+  "universe": {
+    "kind": "v2_point_in_time",
+    "name": "NIFTY100",
+    "coverage_start": "2015-01-01"
+  },
+  "data_sha256": {
+    "clean_prices_v2": "f8a569be122dc0ea9fa6a12a941ab370ec79fb670c908091a5cd89c4eb5b8df3",
+    "calendar": "05bf654c2d00aed8f8f7c2f4fabd1c61560a4bc77fbb06231ffa192e47f5e96d",
+    "clean_index": "abce3021bbc9a6e4113d6e55badf0802c4ab85e034f3582ad76d51e4a1750e43"
+  },
+  "notes": [
+    "In-sample run: it ends on or before in_sample_end (2018-12-31). The out-of-sample period has not been run.",
+    "Sharpe uses a risk-free rate of 0.0% (CLAUDE.md decision). Indian T-bills paid roughly 4-8% over this period, so this Sharpe is higher than an excess-return Sharpe would be.",
+    "Cost rates are PLACEHOLDERS until verified (docs/COSTS.md); do not present them as accurate.",
+    "Universe = point-in-time Nifty 100 membership (v2, Phase 9): on each signal date only that day's index members can be picked, by the strategy and the equal-weight benchmark alike. Ex-members with no Yahoo price data cannot be picked, so a little survivorship bias remains; docs/SURVIVORSHIP.md reports that coverage.",
+    "Nifty 100 benchmark is a price index: no dividends (handicapped by ~1-1.5% a year vs the dividend-adjusted stocks) and no costs.",
+    "Equal-weight benchmark trades through the same engine with the same costs, on the strategy's own signal dates.",
+    "Phase 9 survivorship comparison, in-sample window."
+  ],
+  "evaluation": {
+    "kind": "survivorship",
+    "universe": "v2"
+  }
+}

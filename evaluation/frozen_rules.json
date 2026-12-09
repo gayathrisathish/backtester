@@ -1,0 +1,48 @@
+{
+  "frozen_at": "2026-12-09T16:02:31",
+  "note": "",
+  "rules": {
+    "execution": {
+      "costs": {
+        "brokerage_max": 20.0,
+        "brokerage_rate": 0.001,
+        "dp_charge_per_sell": 15.34,
+        "exchange_rate": 3.07e-05,
+        "gst_rate": 0.18,
+        "sebi_rate": 1e-06,
+        "stamp_duty_rate": 0.00015,
+        "stt_rate": 0.001
+      },
+      "slippage_bps": 10,
+      "whole_shares": true
+    },
+    "in_sample_end": "2018-12-31",
+    "initial_capital": 1000000,
+    "momentum": {
+      "lookback_months": 12,
+      "max_missing_days": 5,
+      "skip_months": 1,
+      "top_n": 10
+    },
+    "out_of_sample": {
+      "end": "2026-11-30",
+      "start": "2019-01-01",
+      "warmup_start": "2018-01-01"
+    },
+    "reporting": {
+      "periods_per_year": 252,
+      "risk_free_rate": 0.0
+    }
+  },
+  "rules_sha256": "36b7dc5e92e3cfb496e008558d015afa5ef9ad465eb990f48e835aa9442508d7",
+  "code_sha256": "aed75088896961c8f603ab4f5dc2d9a2d8fe6663482068f0c8b6d022c90294ff",
+  "data_sha256": {
+    "clean_prices": "8c97a0784b05d61ec4efe34a38b69d5125222e810cdbc6b34bf7805c9e181e87",
+    "calendar": "05bf654c2d00aed8f8f7c2f4fabd1c61560a4bc77fbb06231ffa192e47f5e96d",
+    "clean_index": "abce3021bbc9a6e4113d6e55badf0802c4ab85e034f3582ad76d51e4a1750e43"
+  },
+  "git": {
+    "commit": "974aeb3721366773e797348036068e86a7b9967a",
+    "uncommitted_changes": false
+  }
+}

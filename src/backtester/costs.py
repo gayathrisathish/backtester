@@ -41,6 +41,7 @@ class CostBreakdown:
 
     @property
     def total(self) -> float:
+        """Sum of every charge on the fill, in rupees."""
         return (
             self.brokerage
             + self.stt

@@ -52,6 +52,7 @@ def extra_symbols(membership: Membership, have: Iterable[str]) -> list[str]:
 
 
 def trading_days(calendar: Sequence[date], start: date, end: date) -> list[date]:
+    """Trading days in ``calendar`` from ``start`` to ``end``, both inclusive."""
     return [d for d in calendar if start <= d <= end]
 
 

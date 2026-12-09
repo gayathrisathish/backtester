@@ -101,6 +101,7 @@ class Portfolio:
 
     @property
     def cash(self) -> float:
+        """Cash currently held, in rupees."""
         return self._cash
 
     @property
@@ -110,6 +111,7 @@ class Portfolio:
 
     @property
     def equity_curve(self) -> list[EquityPoint]:
+        """Daily equity points recorded so far (a copy)."""
         return list(self._equity_curve)
 
     @property
@@ -143,6 +145,7 @@ class Portfolio:
         return total
 
     def total_equity(self) -> float:
+        """Cash plus holdings marked at the latest close."""
         return self._cash + self.holdings_value()
 
     # ----- event handlers --------------------------------------------------------------

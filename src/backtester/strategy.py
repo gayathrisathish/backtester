@@ -40,6 +40,7 @@ class BuyAndHold(Strategy):
         self._invested = False
 
     def on_market(self, event: MarketEvent, data: DataHandler) -> list[SignalEvent]:
+        """Buy the symbol (weight 1.0) on its first bar, then do nothing."""
         if self._invested or not data.has_bar_today(self.symbol):
             return []
         self._invested = True
@@ -88,6 +89,7 @@ class EqualWeight(Strategy):
         self._days_since: int | None = None  # trading days since the last rebalance
 
     def on_market(self, event: MarketEvent, data: DataHandler) -> list[SignalEvent]:
+        """Emit equal target weights on rebalance days; otherwise emit nothing."""
         if self.rebalance_dates is not None:
             if event.date not in self.rebalance_dates:
                 return []
@@ -224,6 +226,7 @@ class CrossSectionalMomentum(Strategy):
         return list(self._month_ends)
 
     def on_market(self, event: MarketEvent, data: DataHandler) -> list[SignalEvent]:
+        """On a month-end, rank eligible stocks by momentum and emit top-N equal weights."""
         i = self._month_end_pos.get(event.date)
         if i is None or i < self.lookback_months:
             return []  # not a month-end, or the calendar does not reach back a full lookback

@@ -24,6 +24,7 @@ from backtester.runstore import list_runs
 
 
 def main() -> int:
+    """Parse the command line, run, and return the exit code (0 = success)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", default="config/backtest.yaml")
     parser.add_argument("--note", default="", help="why you are freezing now (saved)")

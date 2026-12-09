@@ -24,7 +24,7 @@ import hashlib
 import json
 import platform
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -64,7 +64,9 @@ def _style(ax: plt.Axes) -> None:
         ax.spines[side].set_color("#bdbdbd")
 
 
-def _end_labels(ax: plt.Axes, frame: pd.DataFrame, labels: Mapping[str, str], fmt) -> None:
+def _end_labels(
+    ax: plt.Axes, frame: pd.DataFrame, labels: Mapping[str, str], fmt: Callable[[float], str]
+) -> None:
     """Name each line at its right end, nudged apart so labels never overlap."""
     ends = sorted(((frame[c].iloc[-1], c) for c in frame.columns), key=lambda t: t[0])
     lo, hi = ax.get_ylim()

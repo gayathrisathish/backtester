@@ -30,14 +30,18 @@ coverage_by_date.csv, v1_nonmember_picks.csv, v1_vs_v2.png and summary.md.
 
 import argparse
 import sys
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
 from backtester.config import load_config, repo_path
 from backtester.evaluation import save_summary
 from backtester.experiment import (
+    ExperimentResult,
+    MarketData,
     Period,
     check_in_sample,
     data_files,
@@ -101,10 +105,21 @@ def one_time_v1_run(cfg: dict, data_cfg: dict) -> Path:
 
 
 def oos_note(v1_dir: Path) -> str:
+    """Note saved with out-of-sample reports: v1 was reused, not re-run."""
     return f"v1 is the saved one-time run {v1_dir.name}; it was not re-run."
 
 
-def run_v2(cfg, data_cfg, membership, period, command, extra_notes, manifest_extra, allow_oos):
+def run_v2(
+    cfg: dict,
+    data_cfg: dict,
+    membership: Membership,
+    period: Period,
+    command: str,
+    extra_notes: Sequence[str],
+    manifest_extra: Mapping[str, Any] | None,
+    allow_oos: bool,
+) -> tuple[ExperimentResult, MarketData]:
+    """Run the frozen rules on the point-in-time (v2) universe over ``period``."""
     symbols = membership.symbols_between(period.start, period.end)
     market = load_market_data(data_cfg, period, "clean_prices_v2", symbols)
     result = run_momentum_experiment(
@@ -122,7 +137,17 @@ def run_v2(cfg, data_cfg, membership, period, command, extra_notes, manifest_ext
     return result, market
 
 
-def write_report(cfg, membership, period, market, v1_dir, v2_dir, window, notes) -> Path:
+def write_report(
+    cfg: dict,
+    membership: Membership,
+    period: Period,
+    market: MarketData,
+    v1_dir: Path,
+    v2_dir: Path,
+    window: str,
+    notes: Sequence[str],
+) -> Path:
+    """Compare the v1 and v2 runs and save the survivorship report folder."""
     v1, v2 = load_run(v1_dir), load_run(v2_dir)
     days = [d for d in market.calendar if period.start <= d <= period.end]
     signal_dates = [d for d in month_end_dates(market.calendar) if period.start <= d <= period.end]
@@ -193,6 +218,7 @@ def write_report(cfg, membership, period, market, v1_dir, v2_dir, window, notes)
 
 
 def main() -> int:
+    """Parse the command line, run, and return the exit code (0 = success)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", default="config/backtest.yaml")
     parser.add_argument("--window", choices=["in-sample", "out-of-sample"], required=True)

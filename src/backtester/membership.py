@@ -55,6 +55,7 @@ class Spell:
             raise ValueError(f"{self.symbol}: spell end {self.end} is not after start {self.start}")
 
     def contains(self, on: date) -> bool:
+        """True if the stock was an index member on ``on`` (start inclusive, end exclusive)."""
         return self.start <= on and (self.end is None or on < self.end)
 
 
@@ -114,6 +115,7 @@ class Membership:
         return tuple(sorted(self._spells))
 
     def spells(self, symbol: str) -> list[Spell]:
+        """All membership spells of ``symbol``, oldest first."""
         return list(self._spells.get(symbol, []))
 
     def _check(self, on: date) -> None:

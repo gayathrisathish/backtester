@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -109,6 +110,7 @@ CSS = """
 
 
 def pct(x: float | None, digits: int = 1, sign: bool = False) -> str:
+    """Format a fraction as a percentage; a dash when missing."""
     v = finite(x)
     if v is None:
         return "–"
@@ -116,6 +118,7 @@ def pct(x: float | None, digits: int = 1, sign: bool = False) -> str:
 
 
 def num(x: float | None, digits: int = 2) -> str:
+    """Format a number to ``digits`` decimals; a dash when missing."""
     v = finite(x)
     return "–" if v is None else f"{v:.{digits}f}"
 
@@ -149,7 +152,8 @@ def inr_full(x: float | None) -> str:
     return f"{'-' if neg else ''}₹{out}"
 
 
-def short_date(d) -> str:
+def short_date(d: object) -> str:
+    """Format a date as e.g. 09 Dec 2026; a dash when missing."""
     return "–" if d is None or pd.isna(d) else f"{pd.Timestamp(d):%d %b %Y}"
 
 
@@ -157,6 +161,7 @@ def short_date(d) -> str:
 
 
 def base_layout(fig: go.Figure, height: int, y_title: str = "", hover: str = "x unified") -> None:
+    """Apply the shared chart styling (fonts, grid, legend, hover) to ``fig``."""
     fig.update_layout(
         height=height,
         margin=dict(l=10, r=10, t=30, b=10),
@@ -180,6 +185,7 @@ def base_layout(fig: go.Figure, height: int, y_title: str = "", hover: str = "x 
 
 
 def equity_chart(run: Run, series: list[str], log_scale: bool) -> go.Figure:
+    """Equity curves of the chosen series, in rupees."""
     eq = run.equity[series] / 1e5
     fig = go.Figure()
     for s in series:
@@ -230,6 +236,7 @@ def equity_chart(run: Run, series: list[str], log_scale: bool) -> go.Figure:
 
 
 def drawdown_chart(run: Run, series: list[str]) -> go.Figure:
+    """Drawdown from the running peak for the chosen series."""
     fig = go.Figure()
     for s in series:
         fig.add_trace(
@@ -288,6 +295,7 @@ def heatmap_chart(grid: pd.DataFrame) -> go.Figure:
 
 
 def annual_chart(run: Run, series: list[str]) -> go.Figure:
+    """Calendar-year returns of the chosen series, side by side."""
     yr = calendar_year_returns(run.equity[series])
     fig = go.Figure()
     for s in series:
@@ -310,6 +318,7 @@ def annual_chart(run: Run, series: list[str]) -> go.Figure:
 
 
 def rolling_chart(run: Run, series: list[str]) -> go.Figure:
+    """Trailing 12-month return of the chosen series."""
     roll = rolling_returns(run.equity[series], 252)
     fig = go.Figure()
     for s in series:
@@ -333,7 +342,10 @@ def rolling_chart(run: Run, series: list[str]) -> go.Figure:
 
 
 def kpi_card(
-    label: str, value: str, deltas: list[tuple[str, float | None, bool | None]], fmt
+    label: str,
+    value: str,
+    deltas: list[tuple[str, float | None, bool | None]],
+    fmt: Callable[[float], str],
 ) -> str:
     """One metric tile. Each delta is (vs-what, difference, higher_is_better or None=neutral)."""
     lines = []
@@ -354,6 +366,7 @@ def kpi_card(
 
 
 def kpi_row(run: Run) -> None:
+    """Headline metric tiles, each compared with both benchmarks."""
     m = run.metrics
     s, ew, nf = m.get("strategy", {}), m.get("equal_weight", {}), m.get("nifty100", {})
 
@@ -361,7 +374,7 @@ def kpi_row(run: Run) -> None:
         a, b = finite(s.get(key)), finite(other.get(key))
         return None if a is None or b is None else a - b
 
-    def vs(key: str, better: bool | None):
+    def vs(key: str, better: bool | None) -> list[tuple[str, float | None, bool | None]]:
         return [("EW", diff(key, ew), better), ("Nifty", diff(key, nf), better)]
 
     pp = lambda d: f"{d * 100:+.1f} pp"  # noqa: E731  (percentage points)
@@ -416,6 +429,7 @@ METRIC_ROWS = [
 
 
 def metrics_table(run: Run) -> pd.DataFrame:
+    """All saved metrics of a run as a display table, one column per series."""
     out = {}
     for s in run.series:
         m = run.metrics.get(s, {})
@@ -424,6 +438,7 @@ def metrics_table(run: Run) -> pd.DataFrame:
 
 
 def header(run: Run) -> None:
+    """Run title, period, universe size and status pills (sample, costs, commit)."""
     info = run.info
     st.markdown(f'<div class="run-title">{info.strategy_label}</div>', unsafe_allow_html=True)
     universe = run.manifest.get("universe_size")
@@ -462,6 +477,7 @@ def header(run: Run) -> None:
 
 
 def tab_performance(run: Run, series: list[str], log_scale: bool) -> None:
+    """Performance tab: equity curves, drawdowns and the full metrics table."""
     st.plotly_chart(equity_chart(run, series, log_scale), width="stretch")
     st.markdown("##### Drawdowns")
     st.plotly_chart(drawdown_chart(run, series), width="stretch")
@@ -477,6 +493,7 @@ def tab_performance(run: Run, series: list[str], log_scale: bool) -> None:
 
 
 def tab_returns(run: Run, series: list[str]) -> None:
+    """Returns tab: monthly heatmap, calendar-year bars and trailing 12-month return."""
     left, _ = st.columns([1, 3])
     pick = left.selectbox("Heatmap series", run.series, format_func=lambda s: run.labels[s])
     grid = monthly_grid(run.monthly, pick)
@@ -498,6 +515,7 @@ def tab_returns(run: Run, series: list[str]) -> None:
 
 
 def tab_holdings(run: Run) -> None:
+    """Holdings tab: what was held after each rebalance."""
     if run.rebalances.empty or "picks" not in run.rebalances:
         st.info("This run has no picks in rebalances.csv (only momentum runs record them).")
         return
@@ -604,6 +622,7 @@ def tab_holdings(run: Run) -> None:
 
 
 def tab_trades(run: Run) -> None:
+    """Trades tab: every fill with price, quantity and costs."""
     trades = run.trades
     if trades.empty:
         st.info("This run made no trades.")
@@ -652,6 +671,7 @@ def tab_trades(run: Run) -> None:
 
 
 def tab_costs(run: Run) -> None:
+    """Costs tab: turnover and costs per rebalance."""
     reb = run.rebalances
     if reb.empty or "turnover" not in reb:
         st.info("This run has no rebalance records.")
@@ -751,6 +771,7 @@ def tab_costs(run: Run) -> None:
 
 
 def tab_compare(main: Run, runs: list[RunInfo], runs_dir: Path) -> None:
+    """Compare tab: this run's metrics and settings next to other saved runs."""
     others = [r for r in runs if r.run_id != main.info.run_id]
     if not others:
         st.info("Save another run (for example a frictionless one) to compare runs here.")
@@ -831,6 +852,7 @@ def tab_compare(main: Run, runs: list[RunInfo], runs_dir: Path) -> None:
 
 
 def tab_details(run: Run) -> None:
+    """Details tab: caveats, the command to reproduce the run, its config and manifest."""
     notes = run.manifest.get("notes", [])
     if notes:
         st.markdown("##### Caveats saved with this run")
@@ -893,6 +915,7 @@ def default_runs_dir() -> Path:
 
 
 def main() -> None:
+    """Streamlit entry point: pick a run in the sidebar and render its tabs."""
     st.set_page_config(page_title="Backtest runs", page_icon="📈", layout="wide")
     st.markdown(CSS, unsafe_allow_html=True)
 

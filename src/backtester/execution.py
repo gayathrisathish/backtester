@@ -115,12 +115,15 @@ class SimulatedExecutionHandler(ExecutionHandler):
 
     @property
     def pending_orders(self) -> list[OrderEvent]:
+        """Orders received but not yet filled (they fill at the next bar's open)."""
         return list(self._pending)
 
     def on_order(self, order: OrderEvent) -> None:
+        """Queue an order. It fills on a later bar, never on the bar that produced it."""
         self._pending.append(order)
 
     def on_market(self, event: MarketEvent, buying_power: float | None = None) -> list[FillEvent]:
+        """Fill queued orders at today's open (sells first, then buys within ``buying_power``)."""
         still_waiting: list[OrderEvent] = []
         sells: list[tuple[OrderEvent, float]] = []  # (order, price before slippage)
         buys: list[tuple[OrderEvent, float]] = []

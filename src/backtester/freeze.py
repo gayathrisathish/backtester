@@ -85,6 +85,7 @@ def code_fingerprint(root: Path = REPO_ROOT) -> str:
 
 
 def data_fingerprints(data_cfg: Mapping[str, Any]) -> dict[str, str]:
+    """SHA-256 of each input data file named in the data config."""
     return {k: file_sha256(p) for k, p in data_files(data_cfg).items()}
 
 
@@ -105,11 +106,13 @@ def make_freeze_record(
 
 
 def load_json(path: Path) -> Any:
+    """Read a JSON file."""
     with path.open() as f:
         return json.load(f)
 
 
 def write_json(path: Path, obj: Any) -> None:
+    """Write JSON atomically (temp file then rename), so a crash never leaves a half-written log."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     with tmp.open("w") as f:
@@ -166,6 +169,7 @@ def verify_freeze(
 
 
 def read_log(path: Path) -> list[dict[str, Any]]:
+    """Read the out-of-sample attempt log; an empty list if it does not exist yet."""
     return load_json(path) if path.exists() else []
 
 
@@ -193,6 +197,7 @@ def log_attempt(path: Path, entry: dict[str, Any]) -> int:
 
 
 def update_attempt(path: Path, position: int, **fields: Any) -> None:
+    """Update fields of one entry in the attempt log, in place."""
     log = read_log(path)
     log[position].update(fields)
     write_json(path, log)

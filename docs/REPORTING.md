@@ -1,7 +1,8 @@
 # Phase 7: metrics, benchmarks, plots and saved runs
 
 Code: `src/backtester/metrics.py`, `benchmarks.py`, `reporting.py`; run with
-`scripts/run_momentum.py`. Settings: the `reporting` section of `config/backtest.yaml`.
+`scripts/run_momentum.py` (its steps live in `experiment.py`, shared with the Phase 8 scripts in
+docs/EVALUATION.md). Settings: the `reporting` section of `config/backtest.yaml`.
 
 ```
 uv run python scripts/run_momentum.py                     # with costs (placeholder rates)
@@ -52,7 +53,7 @@ a dashboard can read it with pandas alone, without importing the engine.
 
 | File | Contents |
 |---|---|
-| `manifest.json` | run id, time, series labels, git commit + whether there were uncommitted changes, Python/pandas versions, command, period, universe size, SHA-256 of each data file, and the caveat notes |
+| `manifest.json` | (Phase 8 adds `out_of_sample`, and for grid / cost / OOS runs an `evaluation` block; OOS runs also carry the `freeze` fingerprints) run id, time, series labels, git commit + whether there were uncommitted changes, Python/pandas versions, command, period, universe size, SHA-256 of each data file, and the caveat notes |
 | `config.yaml` | the backtest config and data config exactly as used |
 | `metrics.json` | `{series: {metric: value}}` for `strategy`, `equal_weight`, `nifty100` (NaN saved as null) |
 | `metrics.csv` | the same, one row per metric, one column per series |

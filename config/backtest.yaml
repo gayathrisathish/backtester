@@ -57,3 +57,43 @@ reporting:
   runs_dir: runs            # each run gets its own folder here: config + results together
   risk_free_rate: 0.0       # for Sharpe; 0% decided in CLAUDE.md (flatters Sharpe; stated in output)
   periods_per_year: 252     # trading days used to annualise daily volatility and Sharpe
+
+# ----- Phase 8: honest evaluation (docs/EVALUATION.md) -----------------------------------------
+# None of these change the strategy. They say which EXTRA runs to make around the rules above,
+# all fixed before looking at any result.
+
+# Robustness instead of tuning: the main rules re-run at every combination below, in-sample
+# only. Results should be broadly similar; the summary reports the spread, never a "best" cell.
+robustness_grid:
+  lookback_months: [6, 9, 12]   # skip_months stays at momentum.skip_months (1)
+  top_n: [5, 10, 20]
+
+# Cost sensitivity, in-sample: the main rules at each multiplier of the `execution` costs.
+# x2 = every fee rate and flat rupee amount doubled (GST rate unchanged: it is a % of fees,
+# which already doubled) and, if scale_slippage, slippage doubled too.
+cost_sensitivity:
+  multipliers: [1.0, 2.0]
+  scale_slippage: true
+
+# The ONE out-of-sample run. scripts/run_out_of_sample.py only runs after scripts/freeze_rules.py
+# has recorded a fingerprint of these rules, and refuses to run a second time.
+out_of_sample:
+  warmup_start: "2018-01-01"    # 2018 is history only (the 12-month lookback), never traded
+  start: "2019-01-01"           # fresh ₹10,00,000; first signal end of Jan 2019 (Jan in cash,
+  end: "2026-11-30"             #   same as Jan 2010 in-sample); data ends 30 Nov 2026
+  # It runs the main rules above only (your choice, 2026-12-09); the grid and doubled costs
+  # stay in-sample.
+
+# Where Phase 8 writes things that are not single backtests.
+evaluation:
+  reports_dir: reports/evaluation          # grid / cost / 2020 summaries (one folder each)
+  freeze_file: evaluation/frozen_rules.json  # written once by freeze_rules.py; commit it
+  oos_log: evaluation/oos_log.json         # every out-of-sample attempt, written by the OOS run
+
+# The 2020 crash-and-rebound check (scripts/analyze_2020.py), read from the saved OOS run.
+# The crash peak and trough are FOUND in the Nifty 100 inside this window, not typed in.
+analysis_2020:
+  year: 2020
+  crash_search_start: "2020-01-01"
+  crash_search_end: "2020-06-30"
+  rebound_months: [3, 6]        # strategy vs benchmarks this many months after the trough

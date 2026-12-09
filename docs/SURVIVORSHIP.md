@@ -76,8 +76,8 @@ Each `run_survivorship.py` call prints the gap table and writes
 | `manifest.json` | Which runs, which window, git commit |
 
 The v1 and v2 backtests themselves are normal run folders in `runs/`
-(`surv-v1-...`, `surv-v2-...`), so the dashboard can show them. The out-of-sample v2 run is
-hidden behind the "Show runs past the in-sample end" toggle, like the one-time run.
+(`surv-v1-...`, `surv-v2-...`), so the dashboard can show them. The dashboard's
+Survivorship page puts the two side by side.
 
 ## How to read the result
 

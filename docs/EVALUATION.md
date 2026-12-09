@@ -64,7 +64,8 @@ git push
   equal-weight benchmark pays the same scaled costs.
 - **Out-of-sample**: one run folder `oos-momentum-12-1-top10` covering 2019-01-01 to
   2026-11-30. Its manifest has `"out_of_sample": true` and the freeze fingerprints; the
-  dashboard hides it until you switch on "Show runs past the in-sample end".
+  dashboard shows it with an "Out-of-sample" badge (it was hidden by default until the
+  one-time run had been made).
 - **2020 check**: `reports/evaluation/<time>_2020-check/` with `windows.csv` (crash fall, 3- and
   6-month rebound, full year, for all three series and momentum minus each benchmark),
   `monthly.csv`, `rebalances.csv` (what was held and what changed at each 2020 month-end),

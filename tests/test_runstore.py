@@ -17,7 +17,9 @@ from backtester.runstore import (
     calendar_year_returns,
     config_differences,
     costs_by_year,
+    headline_runs,
     holdings_by_rebalance,
+    latest_reports,
     list_runs,
     load_run,
     membership_matrix,
@@ -30,7 +32,12 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def make_run(
-    runs_dir: Path, run_id: str, end: str = "2011-06-30", top_n: int = 2, frictionless: bool = False
+    runs_dir: Path,
+    run_id: str,
+    end: str = "2011-06-30",
+    top_n: int = 2,
+    frictionless: bool = False,
+    evaluation: dict | None = None,
 ) -> Path:
     days = pd.bdate_range("2010-01-01", end)
     rng = np.random.default_rng(len(run_id))
@@ -93,6 +100,7 @@ def make_run(
             "frictionless": frictionless,
             "period": {"start": "2010-01-01", "end": f"{days[-1]:%Y-%m-%d}"},
             "notes": ["synthetic"],
+            **({"evaluation": evaluation} if evaluation else {}),
         },
     )
 
@@ -212,45 +220,150 @@ def test_config_differences_skip_paths_and_identical_values():
     assert diff.loc["momentum.top_n"].tolist() == ["10", "5"]
 
 
-# ----- the Streamlit page ---------------------------------------------------------------------
+# ----- run titles, headline runs and reports ---------------------------------------------------
+
+
+def test_runs_get_plain_titles_from_their_manifest(tmp_path):
+    make_run(tmp_path, "2026-12-03_100000_momentum-12-1-top10", end="2018-12-31")
+    make_run(
+        tmp_path, "2026-12-03_110000_grid", evaluation={"kind": "robustness_grid", "cell": [6, 5]}
+    )
+    make_run(
+        tmp_path,
+        "2026-12-03_120000_costs",
+        evaluation={"kind": "cost_sensitivity", "multiplier": 2.0},
+    )
+    make_run(
+        tmp_path, "2026-12-03_130000_oos", end="2019-03-29", evaluation={"kind": "out_of_sample"}
+    )
+    make_run(
+        tmp_path,
+        "2026-12-03_140000_v2",
+        end="2019-03-29",
+        evaluation={"kind": "survivorship", "universe": "v2"},
+    )
+    titles = {r.name: r.label for r in list_runs(tmp_path)[0]}
+    assert titles == {
+        "momentum-12-1-top10": "Main run · 2010–2018",
+        "grid": "Robustness grid · 6-1, top 5 · 2010–Jun 2011",
+        "costs": "Cost sensitivity · costs ×2 · 2010–Jun 2011",
+        "oos": "Out-of-sample · today's list · 2010–Mar 2019",
+        "v2": "Survivorship · point-in-time list · 2010–Mar 2019",
+    }
+
+
+def test_headline_runs_pick_the_newest_of_each_step(tmp_path):
+    make_run(tmp_path, "2026-12-01_100000_main-old", end="2018-12-31")
+    make_run(tmp_path, "2026-12-02_100000_main-new", end="2018-12-31")
+    make_run(tmp_path, "2026-12-03_100000_main-frictionless", end="2018-12-31", frictionless=True)
+    make_run(
+        tmp_path, "2026-12-03_110000_oos", end="2019-03-29", evaluation={"kind": "out_of_sample"}
+    )
+    make_run(
+        tmp_path, "2026-12-03_120000_v2-in", evaluation={"kind": "survivorship", "universe": "v2"}
+    )
+    heads = headline_runs(list_runs(tmp_path)[0])
+    assert heads["in_sample"].name == "main-new"  # newest, with costs
+    assert heads["oos_v1"].name == "oos"
+    assert "oos_v2" not in heads  # the only v2 run is in-sample
+
+
+def test_latest_reports_keep_the_newest_of_each_kind(tmp_path):
+    for name, kind, value in [
+        ("2026-12-01_100000_robustness-grid", "robustness-grid", 1),
+        ("2026-12-02_100000_robustness-grid", "robustness-grid", 2),
+        ("2026-12-02_110000_2020-check", "2020-check", 3),
+    ]:
+        d = tmp_path / name
+        d.mkdir()
+        (d / "manifest.json").write_text(json.dumps({"summary": kind}))
+        (d / "summary.md").write_text(f"# {kind}")
+        pd.DataFrame({"x": [value]}).to_csv(d / "grid.csv", index=False)
+    (tmp_path / "no-manifest").mkdir()
+    reps = latest_reports(tmp_path, tmp_path / "missing")
+    assert set(reps) == {"robustness-grid", "2020-check"}
+    assert reps["robustness-grid"].tables["grid"]["x"].tolist() == [2]
+    assert reps["2020-check"].summary_md == "# 2020-check"
+
+
+# ----- the Streamlit app ---------------------------------------------------------------------
 
 APP = str(REPO / "dashboard" / "app.py")
+PAGES = ["views/explorer.py", "views/robustness.py", "views/survivorship.py", "views/compare.py"]
+# A phrase each page always shows, to prove the switch really opened that page.
+PAGE_MARKERS = {
+    "views/robustness.py": "Is the result robust?",
+    "views/survivorship.py": "What today's index list hides",
+    "views/compare.py": "Compare runs",
+}
 
 
-def _app(monkeypatch, runs_dir: Path):
+def _app(monkeypatch, runs_dir: Path, reports_dir: Path | None = None):
     from streamlit.testing.v1 import AppTest
 
     monkeypatch.setenv("BACKTESTER_RUNS_DIR", str(runs_dir))
+    monkeypatch.setenv("BACKTESTER_REPORTS_DIR", str(reports_dir or runs_dir / "no-reports"))
     return AppTest.from_file(APP, default_timeout=60).run()
 
 
-def test_dashboard_renders_every_tab_without_errors(monkeypatch, runs_dir):
+def _visit_every_page(at) -> list[str]:
+    """Open each page and every tab's content; return the page titles seen."""
+    assert not at.exception, at.exception
+    seen = ["overview"]
+    for page in PAGES:
+        at.switch_page(page).run()
+        assert not at.exception, (page, at.exception)
+        if page in PAGE_MARKERS:
+            assert any(PAGE_MARKERS[page] in m.value for m in at.markdown), page
+        seen.append(page)
+    return seen
+
+
+def test_every_page_renders_with_synthetic_runs(monkeypatch, runs_dir):
     at = _app(monkeypatch, runs_dir)
-    assert not at.exception
-    assert [t.label for t in at.tabs] == [
+    _visit_every_page(at)
+    # The run explorer: five tabs, and picking the other run re-renders cleanly.
+    at.switch_page("views/explorer.py").run()
+    assert [t.label for t in at.tabs][:5] == [
         "Performance",
         "Returns",
         "Holdings",
-        "Trades",
-        "Costs & turnover",
-        "Compare runs",
-        "Run details",
+        "Trading & costs",
+        "Reproduce",
     ]
-    # Picking the other run re-renders cleanly too.
-    at.sidebar.selectbox[0].select_index(1).run()
+    at.selectbox[0].select_index(1).run()
     assert not at.exception
 
 
-def test_dashboard_hides_out_of_sample_runs_by_default(monkeypatch, tmp_path):
-    make_run(tmp_path, "2026-12-03_110000_oos", end="2019-03-29")
+def test_out_of_sample_runs_are_shown_and_labelled(monkeypatch, tmp_path):
+    # Phase 8 is done, so out-of-sample runs are no longer hidden; they carry a badge instead.
+    make_run(
+        tmp_path, "2026-12-03_110000_oos", end="2019-03-29", evaluation={"kind": "out_of_sample"}
+    )
     at = _app(monkeypatch, tmp_path)
+    at.switch_page("views/explorer.py").run()
     assert not at.exception
-    assert at.title[0].value == "No runs yet"  # the only run is hidden
-    at.sidebar.toggle[0].set_value(True).run()
-    assert not at.exception and not at.title  # now it is shown
+    assert any("Out-of-sample · run once" in m.value for m in at.markdown)
 
 
 def test_dashboard_with_no_runs_explains_what_to_do(monkeypatch, tmp_path):
     at = _app(monkeypatch, tmp_path / "empty")
     assert not at.exception
     assert any("run_momentum.py" in c.value for c in at.code)
+    for page in PAGES:
+        at.switch_page(page).run()
+        assert not at.exception, page
+
+
+@pytest.mark.skipif(
+    not (REPO / "runs").is_dir() or not (REPO / "reports" / "evaluation").is_dir(),
+    reason="needs the saved runs and reports committed in the repo",
+)
+def test_every_page_renders_with_the_real_saved_runs(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    # The repo's own runs/ and the config's two report folders, exactly as a visitor sees them.
+    monkeypatch.delenv("BACKTESTER_RUNS_DIR", raising=False)
+    monkeypatch.delenv("BACKTESTER_REPORTS_DIR", raising=False)
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    _visit_every_page(at)

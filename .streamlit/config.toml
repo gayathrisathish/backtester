@@ -1,10 +1,18 @@
-# Dashboard look (dashboard/app.py). Light theme to match the saved PNG charts.
+# Dashboard look (dashboard/app.py). Light, quiet and close to a printed report: off-white page,
+# white cards (dashboard/common.py), one blue accent that is also the strategy's line colour.
 [theme]
 base = "light"
-primaryColor = "#257de0"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f7f8fa"
-textColor = "#191919"
+primaryColor = "#1b64be"
+backgroundColor = "#f6f6f4"
+secondaryBackgroundColor = "#efefec"
+textColor = "#16191d"
+borderColor = "#e4e4e0"
+linkColor = "#1b64be"
+font = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+headingFontWeights = 650
+baseRadius = "10px"
+showWidgetBorder = true
+dataframeHeaderBackgroundColor = "#f6f6f4"
 
 [browser]
 gatherUsageStats = false

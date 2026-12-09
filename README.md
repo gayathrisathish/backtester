@@ -41,7 +41,8 @@ The write-up of the findings is in [docs/WRITEUP.md](docs/WRITEUP.md).
 - Benchmarks every run against the Nifty 100 index and an equal-weight portfolio of the same
   universe, run through the same engine with the same costs.
 - Saves every run (config, metrics, equity curve, trades, plots, git commit, data hashes) to its
-  own folder, and a Streamlit dashboard browses and compares those runs.
+  own folder, and a Streamlit dashboard presents the results: an overview of the whole
+  evaluation, every run in depth, the robustness and survivorship checks, and run comparison.
 - Has a guard that refuses to read out-of-sample prices until the rules are frozen, and logs the
   one out-of-sample attempt.
 
@@ -313,7 +314,7 @@ uv run python scripts/run_momentum.py           # the strategy, in-sample 2010-2
 uv run python scripts/run_robustness_grid.py    # 9 settings, in-sample
 uv run python scripts/run_cost_sensitivity.py   # costs x1 and x2, in-sample
 
-# 3. Browse and compare the saved runs
+# 3. Look at the results (runs/ and reports/ are in git, so this works without the data)
 uv run streamlit run dashboard/app.py           # opens http://localhost:8501
 ```
 
@@ -333,7 +334,7 @@ config/          backtest.yaml (every parameter), data.yaml (tickers, paths, cle
 src/backtester/  the engine, strategies, metrics, reporting and evaluation tooling
   prep/          download, cleaning, trading calendar, eligibility
 scripts/         command-line entry points (one per step above)
-dashboard/       Streamlit app for saved runs
+dashboard/       Streamlit app: app.py (navigation), common.py (look), views/ (one file per page)
 tests/           pytest suite; correctness tests are test_correctness_*.py
 data/            Parquet files (not in git) and constituent lists
 runs/            one folder per backtest run: config, metrics, equity, trades, plots

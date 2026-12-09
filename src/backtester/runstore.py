@@ -47,6 +47,11 @@ class RunInfo:
     frictionless: bool
     commit: str | None
     uncommitted_changes: bool | None
+    # What made the run: "main" (scripts/run_momentum.py) or the evaluation kind saved in the
+    # manifest by the Phase 8/9 scripts ("robustness_grid", "cost_sensitivity",
+    # "out_of_sample", "survivorship"), with that script's details (grid cell, multiplier...).
+    kind: str = "main"
+    evaluation: dict[str, Any] = field(default_factory=dict)
 
     @property
     def out_of_sample(self) -> bool:
@@ -68,6 +73,39 @@ class RunInfo:
         """Label for the run picker: when it ran, then its name."""
         when = f"{self.created_at:%d %b %Y, %H:%M}" if self.created_at else self.run_id
         return f"{self.name}  ·  {when}"
+
+    @property
+    def period_label(self) -> str:
+        """Years covered, e.g. "2010–2018" or "2019–Nov 2026" for a run ending mid-year."""
+        if self.start is None or self.end is None:
+            return "dates unknown"
+        end = str(self.end.year) if self.end.month == 12 else f"{self.end:%b %Y}"
+        return f"{self.start.year}–{end}"
+
+    @property
+    def title(self) -> str:
+        """Plain-English label of what the run is, for pickers and chart legends.
+
+        Built from the manifest's evaluation details rather than the folder name, so it reads
+        "Robustness grid · 6-1, top 5" instead of "grid-momentum-6-1-top5".
+        """
+        ev = self.evaluation
+        if self.kind == "robustness_grid" and isinstance(ev.get("cell"), list | tuple):
+            lookback, top_n = ev["cell"]
+            return f"Robustness grid · {lookback}-1, top {top_n}"
+        if self.kind == "cost_sensitivity" and ev.get("multiplier") is not None:
+            return f"Cost sensitivity · costs ×{float(ev['multiplier']):g}"
+        if self.kind == "out_of_sample":
+            return "Out-of-sample · today's list"
+        if self.kind == "survivorship":
+            universe = "point-in-time list" if ev.get("universe") == "v2" else "today's list"
+            return f"Survivorship · {universe}"
+        return "Main run" + (" · frictionless" if self.frictionless else "")
+
+    @property
+    def label(self) -> str:
+        """Title plus period, e.g. "Main run · 2010–2018"."""
+        return f"{self.title} · {self.period_label}"
 
 
 @dataclass
@@ -149,6 +187,8 @@ def read_run_info(run_dir: Path) -> RunInfo:
         frictionless=bool(manifest.get("frictionless", False)),
         commit=git.get("commit"),
         uncommitted_changes=git.get("uncommitted_changes"),
+        kind=(manifest.get("evaluation") or {}).get("kind", "main"),
+        evaluation=dict(manifest.get("evaluation") or {}),
     )
 
 
@@ -172,6 +212,79 @@ def list_runs(runs_dir: Path) -> tuple[list[RunInfo], list[str]]:
     # Folder names start with a sortable timestamp, so reverse name order = newest first.
     runs.sort(key=lambda r: r.run_id, reverse=True)
     return runs, skipped
+
+
+def headline_runs(runs: list[RunInfo]) -> dict[str, RunInfo]:
+    """The three runs that tell the project's story, newest of each kind.
+
+    - ``in_sample``: the main in-sample run (scripts/run_momentum.py, with costs).
+    - ``oos_v1``: the one-time out-of-sample run on today's Nifty 100 list.
+    - ``oos_v2``: the same out-of-sample window on the point-in-time list (Phase 9).
+
+    A key is missing if no such run is saved. ``runs`` must be newest first (list_runs).
+    """
+    out: dict[str, RunInfo] = {}
+    for r in runs:
+        if r.kind == "main" and not r.frictionless and not r.out_of_sample:
+            out.setdefault("in_sample", r)
+        elif r.kind == "out_of_sample":
+            out.setdefault("oos_v1", r)
+        elif r.kind == "survivorship" and r.evaluation.get("universe") == "v2" and r.out_of_sample:
+            out.setdefault("oos_v2", r)
+    return out
+
+
+# ----- evaluation reports (Phase 8 / 9 summaries) ---------------------------------------------
+
+
+@dataclass
+class Report:
+    """One summary folder from reports/evaluation or reports/survivorship.
+
+    ``kind`` is the manifest's "summary" value (e.g. "robustness-grid", "2020-check",
+    "survivorship-out-of-sample"); ``tables`` holds every CSV in the folder by file stem.
+    """
+
+    kind: str
+    path: Path
+    manifest: dict[str, Any]
+    summary_md: str
+    tables: dict[str, pd.DataFrame]
+    images: dict[str, Path]
+
+
+def load_report(report_dir: Path) -> Report:
+    """Read one report folder. Raises if manifest.json is missing or broken."""
+    manifest = json.loads((report_dir / "manifest.json").read_text())
+    summary = report_dir / "summary.md"
+    return Report(
+        kind=str(manifest.get("summary", report_dir.name.split("_", 2)[-1])),
+        path=report_dir,
+        manifest=manifest,
+        summary_md=summary.read_text() if summary.exists() else "",
+        tables={p.stem: pd.read_csv(p) for p in sorted(report_dir.glob("*.csv"))},
+        images={p.stem: p for p in sorted(report_dir.glob("*.png"))},
+    )
+
+
+def latest_reports(*reports_dirs: Path) -> dict[str, Report]:
+    """The newest report of each kind found in ``reports_dirs`` (unreadable folders skipped).
+
+    Folder names start with a sortable timestamp, so the last one of a kind is the newest.
+    """
+    found: dict[str, Report] = {}
+    for d in reports_dirs:
+        if not d.is_dir():
+            continue
+        for child in sorted(d.iterdir()):
+            if not (child / "manifest.json").exists():
+                continue
+            try:
+                report = load_report(child)
+            except (OSError, ValueError, pd.errors.ParserError):
+                continue
+            found[report.kind] = report
+    return found
 
 
 # ----- loading one run --------------------------------------------------------------------------

@@ -1,0 +1,16 @@
+# Dashboard look (dashboard/app.py). Light theme to match the saved PNG charts.
+[theme]
+base = "light"
+primaryColor = "#257de0"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f7f8fa"
+textColor = "#191919"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true
+
+[client]
+toolbarMode = "viewer"   # hide the developer menu (Deploy button etc.)

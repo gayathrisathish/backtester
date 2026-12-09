@@ -50,6 +50,7 @@
 - [x] Benchmarks: the Nifty 100 index and an equal-weight universe
 - [x] Plots: equity curve vs benchmarks, drawdown chart, monthly returns heatmap
 - [x] Save each run's config and results together so runs can be reproduced
+- [x] Dashboard to browse and compare saved runs (docs/DASHBOARD.md)
 
 **Phase 8: Honest evaluation**
 - [ ] Develop and debug on 2010–2018 only

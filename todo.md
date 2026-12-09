@@ -53,6 +53,7 @@
 - [x] Dashboard to browse and compare saved runs (docs/DASHBOARD.md)
 
 **Phase 8: Honest evaluation**
+- [x] Tooling: grid, cost sensitivity, freeze + one-time out-of-sample guard, 2020 check (docs/EVALUATION.md). The items below get ticked once run on the real data.
 - [ ] Develop and debug on 2010–2018 only
 - [ ] Freeze the rules, then run 2019–Nov 2026 once
 - [ ] Robustness grid: lookback of 6, 9 or 12 months × top 5, 10 or 20
